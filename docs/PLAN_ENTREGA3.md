@@ -174,6 +174,8 @@ El borrador de la consulta está en [MODELO_LOGICO_v2.md](MODELO_LOGICO_v2.md), 
 
 Diapositivas 34 a 44 de la materia. Responde **dónde se concentra la sismicidad más de lo esperable**.
 
+> **Hecho (08-12).** Las tablas son `seismic.hex_cell` (la grilla) y `seismic.hotspot_gi` (z, valor p, clase, Bonferroni y FDR por hexágono y catálogo: `completo` o `sin_replicas`). Se llenan con `psql -f db/hotspots_gi.sql` (unos 90 s). Figuras: `scripts/plot_gi.py` con el Python de QGIS → `docs/img/gi/`. Resultados y lectura en [analisis/GI.md](analisis/GI.md). Lo que sigue es el encargo original.
+
 - **Unidad espacial:** una grilla de hexágonos (`ST_HexagonGrid`, por ejemplo de 25 km de lado) sobre Chile y su costa. Créala en un sistema proyectado en metros (por ejemplo EPSG:32719, UTM 19S, el mismo del mapa del proyecto QGIS) y transfórmala a 4326 para cruzarla con los sismos; en 4326 el tamaño estaría en grados. No usamos comunas porque sus tamaños son muy distintos (problema de la unidad de área modificable, MAUP: diapositiva 8).
 - **Variable:** cantidad de sismos Mw ≥ 4 por hexágono, del catálogo **sin réplicas**: los sismos de `v_event_location_unique` cuyo papel en la vista `seismic.v_event_role` es `mainshock` o `independent` (Gardner-Knopoff de referencia, disponible desde el 23-11; 16.621 sismos Mw ≥ 4 desde 1960). Para la comparación "con réplicas", usa todos.
 - **Vecindad:** hexágonos a una distancia fija (por ejemplo, los que se tocan más el propio, que es lo que define Gi\* con asterisco).
@@ -226,6 +228,6 @@ El esqueleto ya está en `main` (22-11). Para correrlo, con la base encendida: `
 | 5. Descargador de ShakeMap | Ignacio | Pendiente |
 | 6. Carga de contornos | Ignacio | Pendiente |
 | 7. Población expuesta a MMI ≥ VI | Ignacio | Pendiente |
-| 8. Zonas calientes Gi\* | Ignacio | Pendiente |
+| 8. Zonas calientes Gi\* | Ignacio | **Hecho** (Ignacio 01-12; integrado al modelo 08-12). `db/hotspots_gi.sql` llena `hex_cell` y `hotspot_gi` (1.998 hexágonos de 25 km, con y sin réplicas, Bonferroni y FDR); consultas 21 y 22; `docs/analisis/GI.md`. Sin réplicas: 363 hexágonos calientes al 95 % (189 con réplicas), 143 con Bonferroni; ninguna zona fría |
 | 9. Interfaz (núcleo / módulo de intensidad) | Gabriel / Ignacio | Explorar y **Anatomía** hechos (24-11; `GET /api/sequences/{id}`). Pendientes: Replay, Placa 3D, Mi comuna (Gabriel); módulo de intensidad (Ignacio, contrato en 6.5) |
 | 10. Informe y presentación | Ambos | Pendiente |

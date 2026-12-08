@@ -942,3 +942,43 @@ HAVING regr_count(log(b.per_day), log(b.center_days)) >= 5;
 
 COMMENT ON VIEW seismic.v_sequence_omori IS
     'Exponente p de la ley de Omori (n(t) ~ t^-p) por secuencia: regresion de log(tasa) contra log(tiempo) desde 0,05 dias.';
+
+-- Zonas calientes con Getis-Ord Gi* (db/hotspots_gi.sql). Grilla de
+-- hexagonos de lado fijo construida en UTM 19S (metros) y llevada a 4326
+-- para cruzarla con los sismos; no se usan comunas por sus tamanos muy
+-- distintos (problema de la unidad de area modificable).
+CREATE TABLE IF NOT EXISTS seismic.hex_cell (
+    hex_id integer PRIMARY KEY,
+    side_km numeric(6,1) NOT NULL,
+    geom_utm geometry(Polygon, 32719) NOT NULL,
+    geom geometry(Polygon, 4326) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS hex_cell_geom_gix ON seismic.hex_cell USING gist (geom);
+CREATE INDEX IF NOT EXISTS hex_cell_geom_utm_gix ON seismic.hex_cell USING gist (geom_utm);
+
+COMMENT ON TABLE seismic.hex_cell IS
+    'Grilla de hexagonos para Gi*: lado en km, geometria en UTM 19S (32719) y en 4326.';
+
+CREATE TABLE IF NOT EXISTS seismic.hotspot_gi (
+    catalog text NOT NULL,
+    hex_id integer NOT NULL REFERENCES seismic.hex_cell (hex_id) ON DELETE CASCADE,
+    declustering_run_id bigint REFERENCES seismic.declustering_run (declustering_run_id) ON DELETE CASCADE,
+    events integer NOT NULL,
+    neighbors integer NOT NULL,
+    neighbor_events integer NOT NULL,
+    z numeric(7,3) NOT NULL,
+    p_value double precision NOT NULL,
+    class text NOT NULL,
+    bonferroni boolean NOT NULL,
+    fdr boolean NOT NULL,
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (catalog, hex_id),
+    CONSTRAINT hotspot_gi_catalog_check CHECK (catalog IN ('completo', 'sin_replicas')),
+    CONSTRAINT hotspot_gi_class_check CHECK (class IN (
+        'caliente_99', 'caliente_95', 'caliente_90', 'no_significativo',
+        'fria_90', 'fria_95', 'fria_99')),
+    CONSTRAINT hotspot_gi_run_check CHECK ((catalog = 'sin_replicas') = (declustering_run_id IS NOT NULL))
+);
+
+COMMENT ON TABLE seismic.hotspot_gi IS
+    'Getis-Ord Gi* por hexagono: sismos Mw >= 4 desde 1960, catalogo completo o sin replicas (ejecucion de referencia de v_event_role). neighbors incluye el propio hexagono; p_value es bilateral; bonferroni y fdr marcan los significativos al 5 % tras corregir por comparaciones multiples.';
