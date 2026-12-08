@@ -115,6 +115,7 @@ ui-icon { display: inline-flex; align-items: center; justify-content: center; li
 
 /* Replay: el año gigante del diseño (200 px; 150 px en pantallas bajas). */
 #r-year { font-size: 200px; }
+#p-title { font-size: 96px; }
 
 /* Pantallas bajas (notebook con 900 px o menos de alto útil): los paneles de
    Explorar se compactan para no quedar debajo de la línea de tiempo. Los id
@@ -131,4 +132,10 @@ ui-icon { display: inline-flex; align-items: center; justify-content: center; li
   #detail .py-2\.5 { padding-top: 8px; padding-bottom: 8px; }
   #credits { left: 380px; bottom: 120px; }
   #r-year { font-size: 150px; }
+  #p-title { font-size: 64px; }
+  #p-stats { padding: 18px 22px; }
+  #p-stats .text-6xl { font-size: 44px; }
+  #p-stats .py-2\.5 { padding-top: 6px; padding-bottom: 6px; }
+  #p-stats .mt-5 { margin-top: 12px; }
+  #p-chart { height: 200px; }
 }

@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .db import fetch_one, pool
-from .routes import areas, communes, events, hotspots, replay, sequences
+from .routes import areas, communes, events, hotspots, plate, replay, sequences
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 
@@ -34,6 +34,7 @@ app.include_router(sequences.router)
 app.include_router(hotspots.router)
 app.include_router(communes.router)
 app.include_router(replay.router)
+app.include_router(plate.router)
 
 
 @app.get("/api/health")

@@ -38,10 +38,10 @@
         </div>
         <div class="w-px h-4 bg-white/10 mx-1"></div>
         <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="explorar">Explorar</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="replay" title="Próximamente">Replay</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="placa3d" title="Próximamente">Placa 3D</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="replay">Replay</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="placa3d">Placa 3D</button>
         <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="anatomia">Anatomía</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="micomuna" title="Próximamente">Mi comuna</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="micomuna">Mi comuna</button>
       </nav>
       <div class="flex items-center gap-4 w-[340px] justify-end pointer-events-auto">
         <div class="relative w-56">
@@ -420,6 +420,51 @@
       <div class="flex items-center gap-3 mt-3 text-[11px] text-fg-2">
         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-white/60"></span>Zona urbana</span>
         <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border border-white/70"></span>Comuna</span>
+      </div>
+    </div>
+
+    <!-- ================= MODO PLACA 3D (versión reducida: mapa por profundidad + corte) ================= -->
+    <div class="mode-placa3d hidden absolute left-6 top-[104px] w-[620px] pointer-events-none" style="z-index: 20;">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-2 mb-1" style="text-shadow: 0 0 12px rgba(0,0,0,.95);">Placa 3D · profundidad de los sismos</div>
+      <div class="font-instrument leading-none tracking-tight" id="p-title">La placa de Nazca</div>
+      <div class="text-lg text-white mt-3" style="text-shadow: 0 0 24px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.9), 0 2px 4px rgba(0,0,0,.9);">se hunde bajo Sudamérica unos 7 cm al año. Los sismos dibujan su forma.</div>
+    </div>
+
+    <aside class="mode-placa3d hidden liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;" id="p-stats">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-2">Sismos con profundidad</div>
+      <div class="font-instrument text-6xl leading-none tracking-tight" id="p-total">—</div>
+      <div class="font-mono text-xs text-fg-2 mt-2">desde 1960 · 17° a 45° S</div>
+      <div class="flex flex-col text-sm mt-5">
+        <div class="flex items-center justify-between border-b border-line py-2.5"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:#7dd3fc"></span><span class="text-fg-2">Superficiales · &lt; 70 km</span></span><span class="font-mono" id="p-shallow">—</span></div>
+        <div class="flex items-center justify-between border-b border-line py-2.5"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:#6366f1"></span><span class="text-fg-2">Intermedios · 70–300 km</span></span><span class="font-mono" id="p-intermediate">—</span></div>
+        <div class="flex items-center justify-between border-b border-line py-2.5"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:#a855f7"></span><span class="text-fg-2">Profundos · &gt; 300 km</span></span><span class="font-mono" id="p-deep">—</span></div>
+        <div class="flex items-center justify-between py-2.5"><span class="text-fg-2">Más profundo</span><span class="font-mono" id="p-max">—</span></div>
+      </div>
+      <div class="mt-3">
+        <div class="text-[11px] uppercase tracking-[.08em] text-fg-3 mb-2">Profundidad (km)</div>
+        <div class="flex h-2 rounded-full overflow-hidden" id="p-depth-ramp"></div>
+        <div class="flex justify-between font-mono text-[10px] text-fg-3 mt-1"><span>0</span><span>70</span><span>150</span><span>300+</span></div>
+      </div>
+      <div class="border-t border-line mt-5 pt-4 text-sm">
+        <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-fg-2">Inclinar el mapa</span><button class="toggle" id="p-pitch" aria-pressed="false" title="Inclinar el mapa"></button></label>
+      </div>
+    </aside>
+
+    <div class="mode-placa3d hidden liquid-glass rounded-3xl p-5 absolute left-6 bottom-6 w-[980px] max-w-[calc(100%-112px)]" style="z-index: 20;" id="p-section">
+      <div class="flex items-start justify-between gap-4 mb-2">
+        <div>
+          <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Corte oeste–este · <span id="p-band-label">20° a 24° S</span></div>
+          <div class="text-sm text-fg-2 mt-1" id="p-section-text">—</div>
+        </div>
+        <div class="flex gap-1 flex-shrink-0" id="p-bands">
+          <button data-band="norte">Norte · 20–24° S</button>
+          <button data-band="centro">Centro · 32–35° S</button>
+          <button data-band="sur">Sur · 36–39° S</button>
+        </div>
+      </div>
+      <div class="relative">
+        <canvas id="p-chart" class="w-full h-[300px] block" role="img" aria-label="Corte de profundidad de los sismos"></canvas>
+        <div id="p-tip" class="chart-tip hidden"></div>
       </div>
     </div>
 

@@ -1,4 +1,4 @@
-// Arranque de la interfaz y cambio de modo (Explorar / Anatomía / Mi comuna).
+// Arranque de la interfaz y cambio de modo (Explorar / Replay / Placa 3D / Anatomía / Mi comuna).
 // El modo y lo abierto quedan en la URL (#anatomia/23734, #micomuna/02201)
 // para poder volver directo a una pantalla durante la presentación.
 
@@ -11,10 +11,11 @@ import { enableClicks, loadHistogram, loadSummary, restoreSelection, selectedEve
 import { enterAnatomia, exitAnatomia, openSequence, setupAnatomia, setupOmoriHover, showOmori } from './modes/anatomia.js';
 import { currentCommune, enterMiComuna, exitMiComuna, openCommune, setupMiComuna, setupSearch } from './modes/micomuna.js';
 import { enterReplay, exitReplay, setupReplay } from './modes/replay.js';
+import { enterPlaca, exitPlaca, setupPlaca } from './modes/placa.js';
 
 const map = createMap();
 const $ = (id) => document.getElementById(id);
-const MODES = ['explorar', 'replay', 'anatomia', 'micomuna'];
+const MODES = ['explorar', 'replay', 'placa3d', 'anatomia', 'micomuna'];
 let mode = null;
 let sequenceEvent = null; // sismo con que se abrió la última secuencia
 
@@ -58,12 +59,21 @@ async function setMode(next, { eventId, commune, speed, autoplay } = {}) {
     exitReplay();
     if (next === 'explorar') restoreSelection(map);
   }
+  if (leaving === 'placa3d' && next !== 'placa3d') {
+    exitPlaca();
+    if (next === 'explorar') restoreSelection(map);
+  }
 
   if (next === 'replay') {
     if (leaving === 'anatomia') exitAnatomia();
     setSelected(map, null, null);
     history.replaceState(null, '', '#replay');
     await enterReplay({ speed, autoplay });
+  } else if (next === 'placa3d') {
+    if (leaving === 'anatomia') exitAnatomia();
+    setSelected(map, null, null);
+    history.replaceState(null, '', '#placa3d');
+    if (leaving !== 'placa3d') await enterPlaca();
   } else if (next === 'micomuna') {
     if (leaving === 'anatomia') exitAnatomia();
     if (leaving !== 'micomuna') {
@@ -123,6 +133,7 @@ map.on('load', async () => {
   });
   setupSearch({ onPick: (code) => setMode('micomuna', { commune: code }) });
   setupReplay(map);
+  setupPlaca(map);
   // La línea de tiempo de Explorar lleva a Replay (play y velocidades).
   $('e-play').addEventListener('click', () => setMode('replay', { autoplay: true }));
   document.querySelectorAll('[data-e-speed]').forEach((b) => b.addEventListener('click', () => setMode('replay', { speed: Number(b.dataset.eSpeed), autoplay: true })));
@@ -142,6 +153,8 @@ map.on('load', async () => {
     setMode('anatomia', { eventId: hashId ? Number(hashId) : undefined });
   } else if (hashMode === 'replay') {
     setMode('replay');
+  } else if (hashMode === 'placa3d') {
+    setMode('placa3d');
   } else if (hashMode === 'micomuna') {
     setMode('micomuna', { commune: hashId });
   } else {
