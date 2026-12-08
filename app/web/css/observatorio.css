@@ -111,3 +111,19 @@ body { background: var(--map-ocean); color: var(--fg); font-family: 'Inter', sys
 
 /* En Anatomía los controles del mapa suben sobre la curva de Omori. */
 .controls-raised { bottom: 268px !important; }
+
+/* Pantallas bajas (notebook con 900 px o menos de alto útil): los paneles de
+   Explorar se compactan para no quedar debajo de la línea de tiempo. Los id
+   ganan a las clases de Tailwind sin !important. */
+@media (max-height: 960px) {
+  #filters { padding: 18px 22px; gap: 14px; }
+  #filters .font-instrument { font-size: 56px; }
+  #filters > .border-t { padding-top: 12px; }
+  #filters .mb-3 { margin-bottom: 6px; }
+  #detail { padding: 20px 22px; }
+  #detail h2 { font-size: 46px; }
+  #detail .mt-5 { margin-top: 14px; }
+  #detail .mb-5 { margin-bottom: 14px; }
+  #detail .py-2\.5 { padding-top: 8px; padding-bottom: 8px; }
+  #credits { bottom: 118px; }
+}

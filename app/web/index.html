@@ -52,7 +52,7 @@
     </header>
 
     <!-- PANEL IZQUIERDO: FILTROS -->
-    <aside class="mode-explorar liquid-glass rounded-3xl p-6 w-[340px] flex flex-col gap-6 absolute left-6 top-[104px]" style="z-index: 20; overflow: visible;">
+    <aside class="mode-explorar liquid-glass rounded-3xl p-6 w-[340px] flex flex-col gap-6 absolute left-6 top-[104px]" style="z-index: 20; overflow: visible;" id="filters">
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-[13px] uppercase tracking-[.08em] text-fg-3">Filtros</span>
@@ -111,7 +111,8 @@
 
       <div class="border-t border-line pt-5 flex flex-col gap-3 text-sm">
         <button id="f-declustered" class="flex items-center justify-between gap-3 text-left" title="Deja solo sismos principales e independientes (Gardner-Knopoff, Mw ≥ 4 desde 1960)" aria-pressed="false"><span class="text-fg-2">Ocultar réplicas</span><span class="toggle" id="f-declustered-toggle"></span></button>
-        <label class="flex items-center justify-between gap-3 opacity-40 cursor-not-allowed" title="Disponible cuando Ignacio calcule Gi* (paso 8 del plan)"><span class="text-fg-2">Zonas calientes (Gi*)</span><span class="toggle"></span></label>
+        <button id="f-gi" class="flex items-center justify-between gap-3 text-left" title="Getis-Ord Gi* en hexágonos de 25 km (Mw ≥ 4 desde 1960). Sigue a «Ocultar réplicas»: compara con y sin réplicas." aria-pressed="false"><span class="text-fg-2">Zonas calientes (Gi*)</span><span class="toggle" id="f-gi-toggle"></span></button>
+        <div id="f-gi-legend" class="hidden -mt-1"></div>
       </div>
     </aside>
 
@@ -166,8 +167,8 @@
       <button id="d-anatomy" class="w-full mt-4 bg-white text-black rounded-full py-3 text-sm font-medium transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100" disabled title="Solo para sismos que forman parte de una secuencia">Ver anatomía del terremoto →</button>
     </aside>
 
-    <!-- LEYENDA -->
-    <div class="mode-explorar liquid-glass rounded-3xl px-5 py-4 absolute right-[88px] bottom-[128px]" style="z-index: 20;">
+    <!-- LEYENDA (a la izquierda de la ficha, para no tapar su botón en pantallas bajas) -->
+    <div class="mode-explorar liquid-glass rounded-3xl px-5 py-4 absolute right-[380px] bottom-[128px]" style="z-index: 20;" id="mw-legend">
       <div class="text-[11px] uppercase tracking-[.08em] text-fg-3 mb-3">Magnitud (Mw)</div>
       <div class="flex items-end gap-4">
         <div class="flex flex-col items-center gap-1.5"><span class="rounded-full c-mw-4" style="width:4px;height:4px;"></span><span class="font-mono text-[11px] text-fg-2">4</span></div>
@@ -178,7 +179,7 @@
       </div>
     </div>
 
-    <div class="mode-explorar absolute left-6 bottom-[132px] text-[11px] text-fg-3" style="z-index: 20;">
+    <div class="mode-explorar absolute left-6 bottom-[132px] text-[11px] text-fg-3" style="z-index: 20;" id="credits">
       Datos: CSN · USGS ComCat · DPA 2023 (SUBDERE/IDE Chile) · Censo 2024 (INE)
     </div>
 

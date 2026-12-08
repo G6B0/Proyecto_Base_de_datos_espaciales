@@ -5,6 +5,7 @@
 import { getJSON } from './api.js';
 import { createMap, fitChile } from './map.js';
 import { setupFilters } from './filters.js';
+import { setupHotspotHover } from './hotspots.js';
 import { enableClicks, loadHistogram, loadSummary, restoreSelection, selectedEvent, showEvent } from './modes/explorar.js';
 import { enterAnatomia, exitAnatomia, openSequence, setupAnatomia, setupOmoriHover, showOmori } from './modes/anatomia.js';
 
@@ -44,6 +45,7 @@ async function setMode(next, { eventId } = {}) {
   document.querySelectorAll('.mode-explorar').forEach((el) => el.classList.toggle('hidden', next !== 'explorar'));
   document.querySelectorAll('.mode-anatomia').forEach((el) => el.classList.toggle('hidden', next !== 'anatomia'));
   $('map-controls').classList.toggle('controls-raised', next === 'anatomia');
+  ['gi-fill', 'gi-line'].forEach((id) => map.setLayoutProperty(id, 'visibility', next === 'explorar' ? 'visible' : 'none'));
   renderNav();
 
   if (next === 'anatomia') {
@@ -82,6 +84,7 @@ map.on('load', async () => {
   enableClicks(map);
   setupAnatomia(map, { onOpen: (id) => setMode('anatomia', { eventId: id }) });
   setupOmoriHover();
+  setupHotspotHover(map);
   checkHealth();
   loadSummary().then((summary) => setupFilters(map, summary)).catch(console.error);
   loadHistogram().catch(console.error);

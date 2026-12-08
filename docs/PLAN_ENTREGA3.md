@@ -188,9 +188,9 @@ Diapositivas 34 a 44 de la materia. Responde **dónde se concentra la sismicidad
 
 El esqueleto ya está en `main` (22-11). Para correrlo, con la base encendida: `PowerShell -ExecutionPolicy Bypass -File .\app\run.ps1` y abrir http://127.0.0.1:8000. La arquitectura está en [INTERFAZ.md](INTERFAZ.md).
 
-- **Backend** (`app/api/routes/intensity.py`): un endpoint que devuelve los contornos de un sismo y su población expuesta a MMI ≥ VI, y otro con los hexágonos de Gi\*. Sigue el modelo de `app/api/routes/events.py`: `router = APIRouter()` y las consultas con `fetch_one` / `fetch_all` de `app/api/db.py`, siempre con parámetros (`%(nombre)s`), nunca con texto pegado.
+- **Backend** (`app/api/routes/intensity.py`): un endpoint que devuelve los contornos de un sismo y su población expuesta a MMI ≥ VI. (La capa de Gi\* la hizo Gabriel el 08-12 en `hotspots.py` y `hotspots.js`, para que te concentres en ShakeMap.) Sigue el modelo de `app/api/routes/events.py`: `router = APIRouter()` y las consultas con `fetch_one` / `fetch_all` de `app/api/db.py`, siempre con parámetros (`%(nombre)s`), nunca con texto pegado.
 - **Registrar la ruta:** `app/api/main.py` es de Gabriel. Cuando exista tu `intensity.py`, avísale y él agrega la línea `app.include_router(intensity.router)`.
-- **Frontend** (`app/web/js/intensity.js`): al elegir un sismo con ShakeMap, dibujar sus contornos coloreados por MMI y mostrar la población expuesta; una capa activable con las zonas calientes. Las capas se agregan al mapa de MapLibre igual que en `app/web/js/map.js` (una fuente GeoJSON más capas `fill` y `line`).
+- **Frontend** (`app/web/js/intensity.js`): al elegir un sismo con ShakeMap, dibujar sus contornos coloreados por MMI y mostrar la población expuesta. Las capas se agregan al mapa de MapLibre igual que en `app/web/js/map.js` (una fuente GeoJSON más capas `fill` y `line`).
 - **Cómo se conecta con el modo Anatomía (ya hecho, 24-11):** `app/web/js/modes/anatomia.js` carga tu archivo solo si existe (mientras no exista, el panel derecho dice que los contornos llegan con tu módulo). Tu `intensity.js` debe exportar dos funciones:
   - `export async function showIntensity(map, eventId, container)`: dibuja los contornos del sismo `eventId` (el principal de la secuencia) y escribe en `container` (el `<div id="a-intensity">` del panel derecho) la leyenda MMI y la población expuesta. Devuelve `true` si había ShakeMap y `false` si no.
   - `export function clearIntensity(map)`: borra tus capas (se llama al cambiar de secuencia o volver a Explorar).
@@ -229,5 +229,5 @@ El esqueleto ya está en `main` (22-11). Para correrlo, con la base encendida: `
 | 6. Carga de contornos | Ignacio | Pendiente |
 | 7. Población expuesta a MMI ≥ VI | Ignacio | Pendiente |
 | 8. Zonas calientes Gi\* | Ignacio | **Hecho** (Ignacio 01-12; integrado al modelo 08-12). `db/hotspots_gi.sql` llena `hex_cell` y `hotspot_gi` (1.998 hexágonos de 25 km, con y sin réplicas, Bonferroni y FDR); consultas 21 y 22; `docs/analisis/GI.md`. Sin réplicas: 363 hexágonos calientes al 95 % (189 con réplicas), 143 con Bonferroni; ninguna zona fría |
-| 9. Interfaz (núcleo / módulo de intensidad) | Gabriel / Ignacio | Explorar y **Anatomía** hechos (24-11; `GET /api/sequences/{id}`). Pendientes: Replay, Placa 3D, Mi comuna (Gabriel); módulo de intensidad (Ignacio, contrato en 6.5) |
+| 9. Interfaz (núcleo / módulo de intensidad) | Gabriel / Ignacio | Explorar y **Anatomía** hechos (24-11; `GET /api/sequences/{id}`). Capa Gi\* en Explorar (08-12; `GET /api/hotspots`) y paneles compactos para pantallas de 900 px. Pendientes: Replay, Placa 3D, Mi comuna (Gabriel); módulo de intensidad (Ignacio, contrato en 6.5) |
 | 10. Informe y presentación | Ambos | Pendiente |
