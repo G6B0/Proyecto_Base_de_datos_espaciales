@@ -48,3 +48,4 @@ scripts/*
 
 # Entorno de Python de la interfaz.
 app/.venv/
+!scripts/plot_gi.py

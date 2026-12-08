@@ -503,3 +503,57 @@ FROM seismic.v_sequence_omori AS omori
 JOIN seismic.declustering_run AS run USING (declustering_run_id)
 GROUP BY run.declustering_run_id, run.method, run.source_code, run.parameters
 ORDER BY run.declustering_run_id;
+
+-- 21. Zonas calientes Gi* (db/hotspots_gi.sql): hexagonos calientes por
+-- nivel de confianza y con correccion por comparaciones multiples, con y sin
+-- replicas. La desviacion estandar explica la diferencia: las replicas
+-- concentran muchos sismos en pocos hexagonos, inflan S y bajan el z del resto.
+-- (Version original: Ignacio Barria.)
+SELECT
+    catalog AS catalogo,
+    count(*) AS hexagonos,
+    sum(events) AS sismos_en_grilla,
+    round(stddev_pop(events), 1) AS desviacion_estandar,
+    max(events) AS max_por_hexagono,
+    count(*) FILTER (WHERE class LIKE 'caliente%') AS calientes_90,
+    count(*) FILTER (WHERE class IN ('caliente_95', 'caliente_99')) AS calientes_95,
+    count(*) FILTER (WHERE class = 'caliente_99') AS calientes_99,
+    count(*) FILTER (WHERE z > 0 AND fdr) AS calientes_fdr,
+    count(*) FILTER (WHERE z > 0 AND bonferroni) AS calientes_bonferroni,
+    count(*) FILTER (WHERE class LIKE 'fria%') AS frias
+FROM seismic.hotspot_gi
+GROUP BY catalog
+ORDER BY catalog;
+
+-- 22. Las zonas calientes mas fuertes sin replicas (sismicidad de fondo),
+-- con la comuna chilena mas cercana (0 km = el centro cae dentro de ella).
+-- Primero se eligen los 20 hexagonos y despues se buscan sus comunas con KNN.
+-- La distancia se mide al punto mas cercano de la comuna (ST_ClosestPoint):
+-- medirla en geography contra el poligono completo (hasta 2,3 millones de
+-- vertices en comunas costeras) tardaba 208 s; asi tarda 0,1 s.
+WITH top AS (
+    SELECT gi.hex_id, gi.events, gi.z, gi.bonferroni, ST_Centroid(hex.geom) AS center
+    FROM seismic.hotspot_gi AS gi
+    JOIN seismic.hex_cell AS hex USING (hex_id)
+    WHERE gi.catalog = 'sin_replicas'
+    ORDER BY gi.z DESC
+    LIMIT 20
+)
+SELECT
+    top.hex_id,
+    top.events AS sismos,
+    top.z,
+    top.bonferroni,
+    round(ST_Y(top.center)::numeric, 2) AS lat,
+    round(ST_X(top.center)::numeric, 2) AS lon,
+    nearest.name AS comuna_mas_cercana,
+    round((ST_Distance(top.center::geography, nearest.closest::geography) / 1000)::numeric) AS km_a_la_comuna
+FROM top
+CROSS JOIN LATERAL (
+    SELECT a.name, ST_ClosestPoint(a.geom, top.center) AS closest
+    FROM seismic.administrative_area AS a
+    WHERE a.level = 'commune'
+    ORDER BY a.geom <-> top.center
+    LIMIT 1
+) AS nearest
+ORDER BY top.z DESC;
