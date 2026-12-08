@@ -244,7 +244,7 @@ function renderTime() {
 function play() {
   if (u >= 1000) u = 0;
   const start = performance.now() - (u / 1000) * PLAY_MS;
-  $('a-play-icon').setAttribute('icon', 'lucide:pause');
+  $('a-play-icon').setAttribute('name', 'pause');
   const step = (now) => {
     u = Math.min(1000, ((now - start) / PLAY_MS) * 1000);
     slider.set([u]);
@@ -258,7 +258,7 @@ function play() {
 function stop() {
   if (playing) cancelAnimationFrame(playing);
   playing = null;
-  $('a-play-icon').setAttribute('icon', 'lucide:play');
+  $('a-play-icon').setAttribute('name', 'play');
   if (data) map.setPaintProperty('seq-events', 'circle-opacity', 0.9);
 }
 

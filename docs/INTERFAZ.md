@@ -109,6 +109,6 @@ Cada paso deja algo que se ve en el navegador:
 3. **Replay** (2–3 dic): animación 1906–2026.
 4. **Anatomía** (hecho el 24-11, antes de lo planeado): secuencias destacadas o cualquier sismo de una secuencia (botón "Ver anatomía" de la ficha o clic en el mapa), réplicas que se pueden reproducir en el tiempo (escala logarítmica), ventana de Gardner-Knopoff, elipse, comparación con ST-DBSCAN y curva de Omori con tooltip. La URL guarda la secuencia (`#anatomia/23734`). Faltan los contornos MMI y la población expuesta, que llegan con el módulo de Ignacio (`intensity.js`, contrato en el plan, sección 6.5).
 5. **Placa 3D y Mi comuna** (4–5 dic).
-6. **Ensayo de la demo** (6–9 dic): sin internet, en el computador de la presentación, con capturas de respaldo.
+6. **Ensayo de la demo** (6–9 dic): sin internet, en el computador de la presentación, con capturas de respaldo. Desde el 08-12 la interfaz no pide nada fuera de localhost: tipografías en `app/web/vendor/fonts/` (`css/fonts.css`) e íconos Lucide en SVG (`js/ui/icons.js`, elemento `<ui-icon>`). Para la demo, levantar el servidor con `app/run.ps1` (sin `--reload`, que a veces no recoge un cambio y deja corriendo código viejo).
 
 Si un estado nuevo de la interfaz necesita diseño (por ejemplo, el panel de comparación de métodos de réplicas), se diseña primero en el mismo proyecto de Superdesign y se exporta a `docs/design/`.

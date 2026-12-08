@@ -2,6 +2,7 @@
 // El modo y la secuencia abierta quedan en la URL (#anatomia/23734) para
 // poder volver directo a una pantalla durante la presentación.
 
+import './ui/icons.js';
 import { getJSON } from './api.js';
 import { createMap, fitChile } from './map.js';
 import { setupFilters } from './filters.js';

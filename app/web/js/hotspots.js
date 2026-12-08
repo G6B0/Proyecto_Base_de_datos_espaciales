@@ -52,8 +52,8 @@ function renderLegend(s, catalog) {
       <span class="flex items-center gap-1 ml-auto"><span class="inline-block w-3.5 h-3.5 rounded-[3px] border-[1.5px] border-white"></span>Bonferroni</span>
     </div>
     <div class="font-mono text-[11px] text-fg-3 mt-2 leading-relaxed">
-      ${catalog === 'sin_replicas' ? 'Sin réplicas' : 'Con réplicas'} · ${fmt.int(s.hot_95)} de ${fmt.int(s.hexagons)} hexágonos calientes al 95 %
-      · ${fmt.int(s.hot_bonferroni)} con Bonferroni · ${s.cold ? `${fmt.int(s.cold)} fríos` : 'ninguno frío'}
+      ${catalog === 'sin_replicas' ? 'Sin réplicas' : 'Con réplicas'} · ${fmt.int(s.hot_95)} de ${fmt.int(s.hexagons)} calientes (95 %)<br>
+      ${fmt.int(s.hot_bonferroni)} con Bonferroni · ${s.cold ? `${fmt.int(s.cold)} fríos` : 'ninguno frío'}
     </div>`;
   $('f-gi-legend').classList.remove('hidden');
 }
