@@ -59,6 +59,9 @@ export function createMap() {
         replay: { type: 'geojson', data: EMPTY },
         'replay-recent': { type: 'geojson', data: EMPTY },
         'replay-waves': { type: 'geojson', data: EMPTY },
+        // Modo Placa 3D: sismos con profundidad desde 1960 (teselas) y la franja del corte.
+        plate: { type: 'vector', tiles: [eventTilesUrl({ year_min: 1960, depth_min: 0.1 })], minzoom: 0, maxzoom: 10 },
+        'plate-band': { type: 'geojson', data: EMPTY },
         // Modo Anatomía: miembros de la secuencia, ventana de Gardner-Knopoff y elipse.
         'seq-events': { type: 'geojson', data: EMPTY },
         'seq-window': { type: 'geojson', data: EMPTY },
@@ -149,6 +152,19 @@ export function createMap() {
             'circle-pitch-alignment': 'map',
           },
         },
+        // Placa 3D: los más profundos encima (circle-sort-key), para que se vea la placa bajo la costa.
+        {
+          id: 'plate-events', type: 'circle', source: 'plate', 'source-layer': 'events', layout: { visibility: 'none', 'circle-sort-key': ['get', 'depth'] },
+          paint: {
+            'circle-color': ['interpolate', ['linear'], ['get', 'depth'], ...DEPTH_STOPS.flat()],
+            // Vista lejana (zoom < 3, por el panel del corte): un piso de ~1 px para que los Mw 3 se vean.
+            'circle-radius': ['interpolate', ['linear'], ['zoom'],
+              3, ['+', 0.9, BASE_RADIUS], 6, ['+', 1.2, ['*', BASE_RADIUS, 2]], 9, ['+', 1.5, ['*', BASE_RADIUS, 3.5]]],
+            'circle-opacity': 0.75,
+          },
+        },
+        { id: 'plate-band-fill', type: 'fill', source: 'plate-band', layout: { visibility: 'none' }, paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.05 } },
+        { id: 'plate-band-line', type: 'line', source: 'plate-band', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.6, 'line-width': 1, 'line-dasharray': [3, 3] } },
         {
           id: 'selected-outer', type: 'circle', source: 'selected',
           paint: { 'circle-radius': 28, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': 'rgba(255,255,255,0.25)', 'circle-stroke-width': 1 },
