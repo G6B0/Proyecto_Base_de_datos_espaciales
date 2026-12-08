@@ -193,13 +193,13 @@
 
     <!-- LINEA DE TIEMPO: sismos Mw >= 4 por año (datos reales) -->
     <div class="mode-explorar liquid-glass rounded-full absolute left-6 right-[88px] bottom-6 h-[88px] px-4 flex items-center gap-4" style="z-index: 20;">
-      <button class="liquid-glass-circle w-14 h-14 text-white flex-shrink-0" title="Próximamente: modo Replay">
+      <button class="liquid-glass-circle w-14 h-14 text-white flex-shrink-0" id="e-play" title="Reproducir 1906–2026 (modo Replay)">
         <ui-icon name="play" class="text-xl ml-0.5"></ui-icon>
       </button>
-      <div class="flex gap-1 flex-shrink-0">
-        <button class="px-2.5 py-1 rounded-full bg-white text-black text-xs font-mono">1×</button>
-        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15">10×</button>
-        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15">100×</button>
+      <div class="flex gap-1 flex-shrink-0" title="Velocidad del Replay">
+        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15 hover:text-white" data-e-speed="1">1×</button>
+        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15 hover:text-white" data-e-speed="10">10×</button>
+        <button class="px-2.5 py-1 rounded-full bg-white text-black text-xs font-mono" data-e-speed="100">100×</button>
       </div>
       <div class="flex-1 relative h-[60px]">
         <div class="absolute left-0 right-0 top-1 h-[38px] flex items-end gap-[2px]" id="histogram"></div>
@@ -290,6 +290,62 @@
         <div id="a-time" aria-label="Tiempo desde el terremoto"></div>
       </div>
       <div class="font-mono text-sm pr-3 flex-shrink-0 w-[130px] text-right leading-tight"><span id="a-time-label">—</span><br><span class="text-[11px] text-fg-3" id="a-time-count"></span></div>
+    </div>
+
+    <!-- ================= MODO REPLAY ================= -->
+    <div class="mode-replay hidden absolute left-6 top-[104px] pointer-events-none" style="z-index: 20;" id="r-head">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-1">Replay · 1906–2026</div>
+      <div class="font-instrument leading-none tracking-tight" id="r-year">1906</div>
+      <div class="font-mono text-sm text-fg-2 mt-2"><span id="r-day">—</span> · <span id="r-speed-text">el tiempo avanza 1 año cada 0,6 s</span></div>
+      <div class="flex gap-3 mt-6">
+        <div class="liquid-glass rounded-3xl px-5 py-4">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Sismos desde 1906</div>
+          <div class="font-mono text-3xl mt-1" id="r-total">0</div>
+        </div>
+        <div class="liquid-glass rounded-3xl px-5 py-4">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3" id="r-year-label">En 1906</div>
+          <div class="font-mono text-3xl mt-1" id="r-in-year">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AHORA: el gran terremoto más reciente (aparece durante unos años de animación) -->
+    <div class="mode-replay hidden liquid-glass rounded-3xl px-5 py-4 absolute left-6 bottom-[140px] w-[300px] transition-opacity duration-500 opacity-0" style="z-index: 20;" id="r-now">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="w-2 h-2 rounded-full c-mw-8" style="box-shadow:0 0 10px 2px rgba(255,253,231,.6)"></span>
+        <span class="text-[11px] uppercase tracking-[.08em] text-fg-3" id="r-now-label">Ahora</span>
+      </div>
+      <div class="font-instrument text-4xl leading-tight" id="r-now-name">—</div>
+      <div class="font-mono text-sm mt-1" id="r-now-mw">—</div>
+      <div class="text-xs text-fg-2 mt-2 leading-relaxed" id="r-now-text"></div>
+    </div>
+
+    <!-- GRANDES TERREMOTOS -->
+    <aside class="mode-replay hidden liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-3">Grandes terremotos</div>
+      <div class="flex flex-col" id="r-big"></div>
+      <div class="border-t border-line mt-3 pt-3 text-xs text-fg-3 leading-relaxed">Los sismos recientes brillan y los antiguos se apagan. Los Mw ≥ 7 emiten una onda al aparecer. Clic en un terremoto para saltar a él.</div>
+    </aside>
+
+    <!-- BARRA DE REPRODUCCIÓN -->
+    <div class="mode-replay hidden liquid-glass rounded-full absolute left-6 right-[88px] bottom-6 h-[96px] px-4 flex items-center gap-4" style="z-index: 20;">
+      <button class="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center flex-shrink-0" id="r-play" title="Reproducir / pausar (barra espaciadora)">
+        <ui-icon name="play" class="text-2xl" id="r-play-icon"></ui-icon>
+      </button>
+      <div class="flex gap-1 flex-shrink-0" id="r-speeds">
+        <button data-speed="1">1×</button>
+        <button data-speed="10">10×</button>
+        <button data-speed="100">100×</button>
+      </div>
+      <div class="flex-1 relative h-[60px] cursor-pointer" id="r-track" title="Clic para saltar a ese año">
+        <div class="absolute left-0 right-0 top-1 h-[38px] flex items-end gap-[2px]" id="r-histogram"></div>
+        <div class="absolute top-0 bottom-3 w-[2px] bg-white rounded-full pointer-events-none" style="left:0;box-shadow:0 0 10px 2px rgba(255,255,255,.5)" id="r-cursor"></div>
+        <div class="absolute left-0 right-0 bottom-0 h-3" id="r-ticks"></div>
+      </div>
+      <div class="text-right pr-3 flex-shrink-0">
+        <div class="text-[11px] uppercase tracking-[.08em] text-fg-3" id="r-state">En pausa</div>
+        <div class="font-mono text-sm">1906 → <span class="text-white" id="r-state-year">1906</span> → 2026</div>
+      </div>
     </div>
 
     <!-- ================= MODO MI COMUNA ================= -->
