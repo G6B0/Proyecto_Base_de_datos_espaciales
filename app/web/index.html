@@ -24,7 +24,7 @@
     <div id="map"></div>
 
     <!-- BARRA SUPERIOR -->
-    <header class="absolute top-6 left-6 right-6 flex justify-between items-center pointer-events-none" style="z-index: 20;">
+    <header class="absolute top-6 left-6 right-6 flex justify-between items-center pointer-events-none" style="z-index: 30;">
       <div class="w-[340px]"></div>
       <nav class="liquid-glass rounded-full px-2 py-2 flex items-center gap-1 pointer-events-auto">
         <div class="flex items-center gap-3 px-4 py-2 mr-2">
@@ -44,9 +44,13 @@
         <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="micomuna" title="Próximamente">Mi comuna</button>
       </nav>
       <div class="flex items-center gap-4 w-[340px] justify-end pointer-events-auto">
-        <div class="liquid-glass rounded-full flex items-center px-4 py-2.5 w-56">
-          <ui-icon name="search" class="text-fg-3 text-sm mr-2"></ui-icon>
-          <input type="text" placeholder="Buscar comuna o ciudad…" class="bg-transparent border-none outline-none text-sm text-white w-full placeholder:text-[var(--fg-3)]">
+        <div class="relative w-56">
+          <div class="liquid-glass rounded-full flex items-center px-4 py-2.5">
+            <ui-icon name="search" class="text-fg-3 text-sm mr-2"></ui-icon>
+            <input type="text" id="search" autocomplete="off" placeholder="Buscar comuna…" aria-label="Buscar comuna" class="bg-transparent border-none outline-none text-sm text-white w-full placeholder:text-[var(--fg-3)]">
+          </div>
+          <div id="search-menu" class="hidden absolute left-0 right-0 top-full mt-2 p-2 rounded-2xl flex flex-col gap-0.5"
+               style="z-index: 40; background: rgba(8,9,11,0.92); backdrop-filter: blur(14px); box-shadow: inset 0 1px 1px rgba(255,255,255,.1), 0 0 0 1px rgba(255,255,255,.12);"></div>
         </div>
         <div class="liquid-glass rounded-full flex items-center gap-2 px-3 py-2 text-xs text-fg-2 whitespace-nowrap" id="live-chip">
           <div class="w-1.5 h-1.5 bg-white rounded-full animate-live" id="live-dot"></div>
@@ -286,6 +290,81 @@
         <div id="a-time" aria-label="Tiempo desde el terremoto"></div>
       </div>
       <div class="font-mono text-sm pr-3 flex-shrink-0 w-[130px] text-right leading-tight"><span id="a-time-label">—</span><br><span class="text-[11px] text-fg-3" id="a-time-count"></span></div>
+    </div>
+
+    <!-- ================= MODO MI COMUNA ================= -->
+    <!-- PANEL IZQUIERDO: LA COMUNA Y SU CIUDAD -->
+    <aside class="mode-micomuna hidden liquid-glass rounded-3xl p-6 w-[380px] absolute left-6 top-[104px] panel-scroll" style="z-index: 20;" id="c-panel">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3" id="c-region">Mi comuna</div>
+      <h2 class="font-instrument text-[80px] leading-none tracking-tight mt-1" id="c-name">—</h2>
+      <div class="mt-5 flex items-end gap-5">
+        <div>
+          <svg id="c-thumb" class="w-[120px] h-[120px] rounded-2xl border border-white/20 bg-white/[.03] block" viewBox="0 0 120 120" aria-label="Silueta de la comuna con su zona urbana"></svg>
+          <div class="font-mono text-xs mt-2" id="c-area">—</div>
+          <div class="text-[11px] text-fg-3">comuna</div>
+        </div>
+        <div class="pb-1 min-w-0">
+          <div class="font-instrument text-5xl leading-none" id="c-urban-share">—</div>
+          <div class="text-xs text-fg-2 mt-2 leading-relaxed" id="c-urban-text">—</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-5">
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Sismos Mw ≥ 5</div>
+          <div class="font-mono text-2xl mt-0.5" id="c-mw5">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5">epicentro dentro</div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Bajo la ciudad</div>
+          <div class="font-mono text-2xl mt-0.5" id="c-under">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="c-under-when"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Prof. media</div>
+          <div class="font-mono text-2xl mt-0.5"><span id="c-depth">—</span><span class="text-sm text-fg-3"> km</span></div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5">de los Mw ≥ 5</div>
+        </div>
+        <button class="rounded-2xl border border-white/10 px-3 py-2.5 text-left hover:border-white/30" id="c-largest-btn" title="Ver este sismo en Explorar">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Mayor sismo</div>
+          <div class="font-mono text-2xl mt-0.5" id="c-largest">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="c-largest-when"></div>
+        </button>
+      </div>
+      <div class="mt-4 text-xs text-fg-2 leading-relaxed" id="c-note"></div>
+    </aside>
+
+    <!-- PANEL DERECHO: ACTIVIDAD RECIENTE, DÉCADAS Y Gi* -->
+    <aside class="mode-micomuna hidden liquid-glass rounded-3xl p-6 w-[380px] absolute right-6 top-[104px] panel-scroll" style="z-index: 20;" id="c-activity">
+      <div class="flex items-baseline justify-between">
+        <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Últimos 3 meses</div>
+        <div class="font-mono text-[11px] text-fg-3" id="c-recent-range">—</div>
+      </div>
+      <div class="font-instrument text-6xl leading-none tracking-tight mt-2" id="c-recent">—</div>
+      <div class="text-xs text-fg-2 mt-1" id="c-recent-text">—</div>
+      <div class="flex items-end gap-3 h-[110px] mt-4" id="c-months"></div>
+      <div class="text-[10px] text-fg-3 mt-1" id="c-months-note">* mes incompleto</div>
+      <div class="border-t border-line mt-4 pt-4">
+        <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-3">Sismos Mw ≥ 4 por década</div>
+        <div class="flex items-end gap-2 h-[84px]" id="c-decades"></div>
+      </div>
+      <div class="border-t border-line mt-4 pt-4 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Zona caliente (Gi*)</div>
+          <div class="text-xs text-fg-2 mt-1" id="c-gi-text">Hexágonos de 25 km sin réplicas</div>
+        </div>
+        <span class="px-3 py-1 rounded-full border border-white/15 text-xs text-fg-2 whitespace-nowrap" id="c-gi">—</span>
+      </div>
+    </aside>
+
+    <!-- LEYENDA DE PROFUNDIDAD -->
+    <div class="mode-micomuna hidden liquid-glass rounded-3xl px-5 py-4 absolute right-[440px] bottom-6" style="z-index: 20;">
+      <div class="text-[11px] uppercase tracking-[.08em] text-fg-3 mb-2">Profundidad (km)</div>
+      <div class="flex h-2 w-56 rounded-full overflow-hidden" id="c-depth-ramp"></div>
+      <div class="flex justify-between font-mono text-[10px] text-fg-3 mt-1"><span>0</span><span>70</span><span>150</span><span>300+</span></div>
+      <div class="flex items-center gap-3 mt-3 text-[11px] text-fg-2">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-white/60"></span>Zona urbana</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border border-white/70"></span>Comuna</span>
+      </div>
     </div>
 
     <!-- CONTROLES DEL MAPA -->

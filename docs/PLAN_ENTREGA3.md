@@ -229,5 +229,5 @@ El esqueleto ya está en `main` (22-11). Para correrlo, con la base encendida: `
 | 6. Carga de contornos | Ignacio | Pendiente |
 | 7. Población expuesta a MMI ≥ VI | Ignacio | Pendiente |
 | 8. Zonas calientes Gi\* | Ignacio | **Hecho** (Ignacio 01-12; integrado al modelo 08-12). `db/hotspots_gi.sql` llena `hex_cell` y `hotspot_gi` (1.998 hexágonos de 25 km, con y sin réplicas, Bonferroni y FDR); consultas 21 y 22; `docs/analisis/GI.md`. Sin réplicas: 363 hexágonos calientes al 95 % (189 con réplicas), 143 con Bonferroni; ninguna zona fría |
-| 9. Interfaz (núcleo / módulo de intensidad) | Gabriel / Ignacio | Explorar y **Anatomía** hechos (24-11; `GET /api/sequences/{id}`). Capa Gi\* en Explorar (08-12; `GET /api/hotspots`) y paneles compactos para pantallas de 900 px. Pendientes: Replay, Placa 3D, Mi comuna (Gabriel); módulo de intensidad (Ignacio, contrato en 6.5) |
+| 9. Interfaz (núcleo / módulo de intensidad) | Gabriel / Ignacio | Explorar y **Anatomía** hechos (24-11; `GET /api/sequences/{id}`). Capa Gi\* en Explorar (08-12; `GET /api/hotspots`) y paneles compactos para pantallas de 900 px. Demo sin internet (08-12). **Mi comuna** (08-12; `GET /api/communes/{codigo}`). Pendientes: Replay y Placa 3D. Pendientes: Replay, Placa 3D, Mi comuna (Gabriel); módulo de intensidad (Ignacio, contrato en 6.5) |
 | 10. Informe y presentación | Ambos | Pendiente |

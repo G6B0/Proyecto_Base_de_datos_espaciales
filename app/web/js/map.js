@@ -20,6 +20,9 @@ export { radius };
 // Zonas calientes Gi*: rampa secuencial de un solo tono (blanco sobre el mapa
 // oscuro) para que los sismos conserven su color.
 export const GI_OPACITY = { caliente_90: 0.12, caliente_95: 0.24, caliente_99: 0.4 };
+// Profundidad (modo Mi comuna), del diseño: celeste superficial → violeta profundo.
+export const DEPTH_STOPS = [[0, '#7dd3fc'], [70, '#38bdf8'], [150, '#6366f1'], [300, '#a855f7']];
+const DEPTH_COLOR = ['interpolate', ['linear'], ['coalesce', ['get', 'd'], 0], ...DEPTH_STOPS.flat()];
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export function eventTilesUrl(filters = {}) {
@@ -46,6 +49,10 @@ export function createMap() {
         selected: { type: 'geojson', data: EMPTY },
         // Zonas calientes Gi* (js/hotspots.js): solo los hexágonos significativos.
         gi: { type: 'geojson', data: EMPTY },
+        // Modo Mi comuna: contorno, zonas urbanas y sismos de la comuna.
+        'com-outline': { type: 'geojson', data: EMPTY },
+        'com-urban': { type: 'geojson', data: EMPTY },
+        'com-events': { type: 'geojson', data: EMPTY },
         // Modo Anatomía: miembros de la secuencia, ventana de Gardner-Knopoff y elipse.
         'seq-events': { type: 'geojson', data: EMPTY },
         'seq-window': { type: 'geojson', data: EMPTY },
@@ -101,6 +108,17 @@ export function createMap() {
           id: 'seq-ellipse', type: 'line', source: 'seq-ellipse',
           paint: { 'line-color': '#ffffff', 'line-width': 1.8, 'line-dasharray': [3, 2] },
         },
+        { id: 'com-outline-fill', type: 'fill', source: 'com-outline', layout: { visibility: 'none' }, paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.04 } },
+        {
+          id: 'com-events', type: 'circle', source: 'com-events', layout: { visibility: 'none' },
+          paint: {
+            'circle-color': DEPTH_COLOR, 'circle-radius': radius(0.6), 'circle-opacity': 0.8,
+            'circle-stroke-color': '#030405', 'circle-stroke-width': 0.4,
+          },
+        },
+        // La ciudad va sobre los sismos: es pequeña (Calama: 0,2 % de la comuna) y es lo que se busca.
+        { id: 'com-urban', type: 'fill', source: 'com-urban', layout: { visibility: 'none' }, paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.75 } },
+        { id: 'com-outline', type: 'line', source: 'com-outline', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-opacity': 0.85 } },
         {
           id: 'selected-outer', type: 'circle', source: 'selected',
           paint: { 'circle-radius': 28, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': 'rgba(255,255,255,0.25)', 'circle-stroke-width': 1 },
