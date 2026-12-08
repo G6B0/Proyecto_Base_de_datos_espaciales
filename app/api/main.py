@@ -15,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from .db import fetch_one, pool
-from .routes import areas, events
+from .routes import areas, communes, events, hotspots, plate, replay, sequences
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 
@@ -30,6 +30,11 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Sismos Chile · Observatorio", lifespan=lifespan)
 app.include_router(events.router)
 app.include_router(areas.router)
+app.include_router(sequences.router)
+app.include_router(hotspots.router)
+app.include_router(communes.router)
+app.include_router(replay.router)
+app.include_router(plate.router)
 
 
 @app.get("/api/health")

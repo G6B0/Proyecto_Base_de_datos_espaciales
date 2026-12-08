@@ -6,11 +6,15 @@
   <title>Sismos Chile · Observatorio</title>
   <!-- Librerías locales (vendor/) para que la demo funcione sin internet. -->
   <script src="/vendor/tailwindcss-3.4.1.js"></script>
+  <!-- Sin esto, la clase font-mono de Tailwind pisa la de observatorio.css. -->
+  <script>tailwind.config = { theme: { extend: { fontFamily: {
+    sans: ['Inter', 'system-ui', 'sans-serif'],
+    mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+  } } } };</script>
   <link rel="stylesheet" href="/vendor/maplibre-gl.css">
   <script src="/vendor/maplibre-gl.js"></script>
-  <!-- Pendiente para el ensayo sin internet: tipografías e íconos locales. -->
-  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Tipografías e íconos también locales (css/fonts.css y js/ui/icons.js). -->
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/observatorio.css">
 </head>
 <body>
@@ -20,7 +24,7 @@
     <div id="map"></div>
 
     <!-- BARRA SUPERIOR -->
-    <header class="absolute top-6 left-6 right-6 flex justify-between items-center pointer-events-none" style="z-index: 20;">
+    <header class="absolute top-6 left-6 right-6 flex justify-between items-center pointer-events-none" style="z-index: 30;">
       <div class="w-[340px]"></div>
       <nav class="liquid-glass rounded-full px-2 py-2 flex items-center gap-1 pointer-events-auto">
         <div class="flex items-center gap-3 px-4 py-2 mr-2">
@@ -33,16 +37,20 @@
           <span class="font-semibold text-sm tracking-tight">Sismos Chile</span>
         </div>
         <div class="w-px h-4 bg-white/10 mx-1"></div>
-        <button class="px-5 py-2 rounded-full bg-white text-black text-sm font-medium" data-mode="explorar">Explorar</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="replay" title="Próximamente">Replay</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="placa3d" title="Próximamente">Placa 3D</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="anatomia" title="Próximamente">Anatomía</button>
-        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="micomuna" title="Próximamente">Mi comuna</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="explorar">Explorar</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="replay">Replay</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="placa3d">Placa 3D</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="anatomia">Anatomía</button>
+        <button class="px-5 py-2 rounded-full text-fg-2 hover:text-white text-sm" data-mode="micomuna">Mi comuna</button>
       </nav>
       <div class="flex items-center gap-4 w-[340px] justify-end pointer-events-auto">
-        <div class="liquid-glass rounded-full flex items-center px-4 py-2.5 w-56">
-          <iconify-icon icon="lucide:search" class="text-fg-3 text-sm mr-2"></iconify-icon>
-          <input type="text" placeholder="Buscar comuna o ciudad…" class="bg-transparent border-none outline-none text-sm text-white w-full placeholder:text-[var(--fg-3)]">
+        <div class="relative w-56">
+          <div class="liquid-glass rounded-full flex items-center px-4 py-2.5">
+            <ui-icon name="search" class="text-fg-3 text-sm mr-2"></ui-icon>
+            <input type="text" id="search" autocomplete="off" placeholder="Buscar comuna…" aria-label="Buscar comuna" class="bg-transparent border-none outline-none text-sm text-white w-full placeholder:text-[var(--fg-3)]">
+          </div>
+          <div id="search-menu" class="hidden absolute left-0 right-0 top-full mt-2 p-2 rounded-2xl flex flex-col gap-0.5"
+               style="z-index: 40; background: rgba(8,9,11,0.92); backdrop-filter: blur(14px); box-shadow: inset 0 1px 1px rgba(255,255,255,.1), 0 0 0 1px rgba(255,255,255,.12);"></div>
         </div>
         <div class="liquid-glass rounded-full flex items-center gap-2 px-3 py-2 text-xs text-fg-2 whitespace-nowrap" id="live-chip">
           <div class="w-1.5 h-1.5 bg-white rounded-full animate-live" id="live-dot"></div>
@@ -52,7 +60,7 @@
     </header>
 
     <!-- PANEL IZQUIERDO: FILTROS -->
-    <aside class="liquid-glass rounded-3xl p-6 w-[340px] flex flex-col gap-6 absolute left-6 top-[104px]" style="z-index: 20; overflow: visible;">
+    <aside class="mode-explorar liquid-glass rounded-3xl p-6 w-[340px] flex flex-col gap-6 absolute left-6 top-[104px]" style="z-index: 20; overflow: visible;" id="filters">
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-[13px] uppercase tracking-[.08em] text-fg-3">Filtros</span>
@@ -94,7 +102,7 @@
       <div class="border-t border-line pt-5 relative">
         <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-2">Región</div>
         <button id="f-region" class="w-full flex justify-between items-center py-1 text-sm text-fg-2 hover:text-white">
-          <span id="f-region-label">Todas las regiones</span><iconify-icon icon="lucide:chevron-down"></iconify-icon>
+          <span id="f-region-label">Todas las regiones</span><ui-icon name="chevron-down"></ui-icon>
         </button>
         <div id="f-region-menu" class="hidden absolute left-0 right-0 top-full mt-2 p-2 rounded-2xl flex flex-col gap-0.5 max-h-[360px] overflow-y-auto"
              style="z-index: 40; background: rgba(8,9,11,0.92); backdrop-filter: blur(14px); box-shadow: inset 0 1px 1px rgba(255,255,255,.1), 0 0 0 1px rgba(255,255,255,.12);"></div>
@@ -111,12 +119,13 @@
 
       <div class="border-t border-line pt-5 flex flex-col gap-3 text-sm">
         <button id="f-declustered" class="flex items-center justify-between gap-3 text-left" title="Deja solo sismos principales e independientes (Gardner-Knopoff, Mw ≥ 4 desde 1960)" aria-pressed="false"><span class="text-fg-2">Ocultar réplicas</span><span class="toggle" id="f-declustered-toggle"></span></button>
-        <label class="flex items-center justify-between gap-3 opacity-40 cursor-not-allowed" title="Disponible cuando Ignacio calcule Gi* (paso 8 del plan)"><span class="text-fg-2">Zonas calientes (Gi*)</span><span class="toggle"></span></label>
+        <button id="f-gi" class="flex items-center justify-between gap-3 text-left" title="Getis-Ord Gi* en hexágonos de 25 km (Mw ≥ 4 desde 1960). Sigue a «Ocultar réplicas»: compara con y sin réplicas." aria-pressed="false"><span class="text-fg-2">Zonas calientes (Gi*)</span><span class="toggle" id="f-gi-toggle"></span></button>
+        <div id="f-gi-legend" class="hidden -mt-1"></div>
       </div>
     </aside>
 
     <!-- PANEL DERECHO: SISMO SELECCIONADO -->
-    <aside class="liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;" id="detail">
+    <aside class="mode-explorar liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;" id="detail">
       <div class="flex items-center gap-2 mb-2">
         <span class="w-2 h-2 rounded-full bg-white"></span>
         <span class="text-[13px] uppercase tracking-[.08em] text-fg-3">Sismo seleccionado</span>
@@ -163,11 +172,11 @@
       </div>
 
       <div class="flex items-center gap-2 mt-4" id="d-chips"></div>
-      <button class="w-full mt-4 bg-white text-black rounded-full py-3 text-sm font-medium opacity-40 cursor-not-allowed" title="Próximamente: modo Anatomía">Ver anatomía del terremoto →</button>
+      <button id="d-anatomy" class="w-full mt-4 bg-white text-black rounded-full py-3 text-sm font-medium transition-transform hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100" disabled title="Solo para sismos que forman parte de una secuencia">Ver anatomía del terremoto →</button>
     </aside>
 
-    <!-- LEYENDA -->
-    <div class="liquid-glass rounded-3xl px-5 py-4 absolute right-[88px] bottom-[128px]" style="z-index: 20;">
+    <!-- LEYENDA (a la izquierda de la ficha, para no tapar su botón en pantallas bajas) -->
+    <div class="mode-explorar liquid-glass rounded-3xl px-5 py-4 absolute right-[380px] bottom-[128px]" style="z-index: 20;" id="mw-legend">
       <div class="text-[11px] uppercase tracking-[.08em] text-fg-3 mb-3">Magnitud (Mw)</div>
       <div class="flex items-end gap-4">
         <div class="flex flex-col items-center gap-1.5"><span class="rounded-full c-mw-4" style="width:4px;height:4px;"></span><span class="font-mono text-[11px] text-fg-2">4</span></div>
@@ -178,19 +187,19 @@
       </div>
     </div>
 
-    <div class="absolute left-6 bottom-[132px] text-[11px] text-fg-3" style="z-index: 20;">
+    <div class="mode-explorar absolute left-6 bottom-[132px] text-[11px] text-fg-3" style="z-index: 20;" id="credits">
       Datos: CSN · USGS ComCat · DPA 2023 (SUBDERE/IDE Chile) · Censo 2024 (INE)
     </div>
 
     <!-- LINEA DE TIEMPO: sismos Mw >= 4 por año (datos reales) -->
-    <div class="liquid-glass rounded-full absolute left-6 right-[88px] bottom-6 h-[88px] px-4 flex items-center gap-4" style="z-index: 20;">
-      <button class="liquid-glass-circle w-14 h-14 text-white flex-shrink-0" title="Próximamente: modo Replay">
-        <iconify-icon icon="lucide:play" class="text-xl ml-0.5"></iconify-icon>
+    <div class="mode-explorar liquid-glass rounded-full absolute left-6 right-[88px] bottom-6 h-[88px] px-4 flex items-center gap-4" style="z-index: 20;">
+      <button class="liquid-glass-circle w-14 h-14 text-white flex-shrink-0" id="e-play" title="Reproducir 1906–2026 (modo Replay)">
+        <ui-icon name="play" class="text-xl ml-0.5"></ui-icon>
       </button>
-      <div class="flex gap-1 flex-shrink-0">
-        <button class="px-2.5 py-1 rounded-full bg-white text-black text-xs font-mono">1×</button>
-        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15">10×</button>
-        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15">100×</button>
+      <div class="flex gap-1 flex-shrink-0" title="Velocidad del Replay">
+        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15 hover:text-white" data-e-speed="1">1×</button>
+        <button class="px-2.5 py-1 rounded-full text-fg-2 text-xs font-mono border border-white/15 hover:text-white" data-e-speed="10">10×</button>
+        <button class="px-2.5 py-1 rounded-full bg-white text-black text-xs font-mono" data-e-speed="100">100×</button>
       </div>
       <div class="flex-1 relative h-[60px]">
         <div class="absolute left-0 right-0 top-1 h-[38px] flex items-end gap-[2px]" id="histogram"></div>
@@ -202,11 +211,268 @@
       </div>
     </div>
 
+
+    <!-- ================= MODO ANATOMÍA ================= -->
+    <!-- PANEL IZQUIERDO: LA SECUENCIA -->
+    <aside class="mode-anatomia hidden liquid-glass rounded-3xl p-6 w-[380px] absolute left-6 top-[104px] panel-scroll" style="z-index: 20;" id="a-panel">
+      <div class="flex gap-1 mb-5 flex-wrap" id="a-presets"></div>
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Anatomía de un terremoto</div>
+      <h2 class="font-instrument text-[64px] leading-none tracking-tight mt-1" id="a-title">—</h2>
+      <div class="font-mono text-xs text-fg-2 mt-2" id="a-subtitle">Cargando…</div>
+      <div class="grid grid-cols-2 gap-2 mt-5">
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Réplicas</div>
+          <div class="font-mono text-2xl mt-0.5" id="a-aftershocks">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="a-foreshocks"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Primer día</div>
+          <div class="font-mono text-2xl mt-0.5" id="a-firstday">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="a-firstday-share"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Mayor réplica</div>
+          <div class="font-mono text-2xl mt-0.5" id="a-largest">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="a-largest-when"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Omori p</div>
+          <div class="font-mono text-2xl mt-0.5" id="a-omori-p">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="a-omori-r2"></div>
+        </div>
+      </div>
+      <div class="flex flex-col text-sm mt-4">
+        <div class="flex justify-between gap-4 border-b border-line py-2.5"><span class="text-fg-3 whitespace-nowrap">Ventana Gardner-Knopoff</span><span class="font-mono text-[12px] text-right" id="a-window">—</span></div>
+        <div class="flex justify-between gap-4 border-b border-line py-2.5"><span class="text-fg-3 whitespace-nowrap">Elipse de las réplicas</span><span class="font-mono text-[12px] text-right" id="a-ellipse">—</span></div>
+        <div class="flex justify-between gap-4 border-b border-line py-2.5"><span class="text-fg-3 whitespace-nowrap">Con ST-DBSCAN</span><span class="font-mono text-[12px] text-right" id="a-dbscan">—</span></div>
+      </div>
+      <div class="mt-4 rounded-2xl bg-white/[.06] px-4 py-3 text-xs text-fg-2 leading-relaxed hidden" id="a-note"></div>
+    </aside>
+
+    <!-- PANEL DERECHO: INTENSIDAD (el módulo de Ignacio completa #a-intensity) -->
+    <aside class="mode-anatomia hidden liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;" id="a-impact">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-3">Intensidad · USGS</div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">MMI máxima</div>
+          <div class="flex items-center gap-1.5 mt-0.5"><span class="font-mono text-2xl" id="a-mmi">—</span><span class="px-1.5 py-0.5 rounded text-[10px] font-bold hidden" id="a-mmi-chip"></span></div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5">ShakeMap</div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Reportada</div>
+          <div class="font-mono text-2xl mt-0.5" id="a-cdi">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5">"¿Lo sentiste?"</div>
+        </div>
+      </div>
+      <div class="border-t border-line mt-5 pt-4" id="a-intensity">
+        <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Población expuesta a MMI ≥ VI</div>
+        <div class="text-xs text-fg-2 mt-2 leading-relaxed" id="a-intensity-status">—</div>
+      </div>
+    </aside>
+
+    <!-- LEY DE OMORI -->
+    <div class="mode-anatomia hidden liquid-glass rounded-3xl p-5 absolute right-6 bottom-6 w-[520px]" style="z-index: 20;" id="a-omori">
+      <div class="flex items-baseline justify-between">
+        <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Ley de Omori · réplicas por día</div>
+        <div class="font-mono text-xs text-fg-2" id="a-omori-law">—</div>
+      </div>
+      <div class="relative mt-2">
+        <svg id="a-omori-chart" class="w-full h-[190px] block" role="img" aria-label="Curva de Omori"></svg>
+        <div id="a-omori-tip" class="chart-tip hidden"></div>
+      </div>
+    </div>
+
+    <!-- REPRODUCIR LAS RÉPLICAS -->
+    <div class="mode-anatomia hidden liquid-glass rounded-full absolute left-6 right-[568px] bottom-6 h-[72px] px-3 flex items-center gap-4" style="z-index: 20;">
+      <button class="liquid-glass-circle w-12 h-12 text-white flex-shrink-0" id="a-play" title="Reproducir las réplicas"><ui-icon name="play" class="text-lg ml-0.5" id="a-play-icon"></ui-icon></button>
+      <div class="flex-1 min-w-0">
+        <div class="flex justify-between text-[11px] text-fg-3 mb-0.5"><span>Reproducir las réplicas (tiempo en escala logarítmica)</span><span class="font-mono" id="a-span">—</span></div>
+        <div id="a-time" aria-label="Tiempo desde el terremoto"></div>
+      </div>
+      <div class="font-mono text-sm pr-3 flex-shrink-0 w-[130px] text-right leading-tight"><span id="a-time-label">—</span><br><span class="text-[11px] text-fg-3" id="a-time-count"></span></div>
+    </div>
+
+    <!-- ================= MODO REPLAY ================= -->
+    <div class="mode-replay hidden absolute left-6 top-[104px] pointer-events-none" style="z-index: 20;" id="r-head">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-1">Replay · 1906–2026</div>
+      <div class="font-instrument leading-none tracking-tight" id="r-year">1906</div>
+      <div class="font-mono text-sm text-fg-2 mt-2"><span id="r-day">—</span> · <span id="r-speed-text">el tiempo avanza 1 año cada 0,6 s</span></div>
+      <div class="flex gap-3 mt-6">
+        <div class="liquid-glass rounded-3xl px-5 py-4">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Sismos desde 1906</div>
+          <div class="font-mono text-3xl mt-1" id="r-total">0</div>
+        </div>
+        <div class="liquid-glass rounded-3xl px-5 py-4">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3" id="r-year-label">En 1906</div>
+          <div class="font-mono text-3xl mt-1" id="r-in-year">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AHORA: el gran terremoto más reciente (aparece durante unos años de animación) -->
+    <div class="mode-replay hidden liquid-glass rounded-3xl px-5 py-4 absolute left-6 bottom-[140px] w-[300px] transition-opacity duration-500 opacity-0" style="z-index: 20;" id="r-now">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="w-2 h-2 rounded-full c-mw-8" style="box-shadow:0 0 10px 2px rgba(255,253,231,.6)"></span>
+        <span class="text-[11px] uppercase tracking-[.08em] text-fg-3" id="r-now-label">Ahora</span>
+      </div>
+      <div class="font-instrument text-4xl leading-tight" id="r-now-name">—</div>
+      <div class="font-mono text-sm mt-1" id="r-now-mw">—</div>
+      <div class="text-xs text-fg-2 mt-2 leading-relaxed" id="r-now-text"></div>
+    </div>
+
+    <!-- GRANDES TERREMOTOS -->
+    <aside class="mode-replay hidden liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-3">Grandes terremotos</div>
+      <div class="flex flex-col" id="r-big"></div>
+      <div class="border-t border-line mt-3 pt-3 text-xs text-fg-3 leading-relaxed">Los sismos recientes brillan y los antiguos se apagan. Los Mw ≥ 7 emiten una onda al aparecer. Clic en un terremoto para saltar a él.</div>
+    </aside>
+
+    <!-- BARRA DE REPRODUCCIÓN -->
+    <div class="mode-replay hidden liquid-glass rounded-full absolute left-6 right-[88px] bottom-6 h-[96px] px-4 flex items-center gap-4" style="z-index: 20;">
+      <button class="w-16 h-16 rounded-full bg-white text-black flex items-center justify-center flex-shrink-0" id="r-play" title="Reproducir / pausar (barra espaciadora)">
+        <ui-icon name="play" class="text-2xl" id="r-play-icon"></ui-icon>
+      </button>
+      <div class="flex gap-1 flex-shrink-0" id="r-speeds">
+        <button data-speed="1">1×</button>
+        <button data-speed="10">10×</button>
+        <button data-speed="100">100×</button>
+      </div>
+      <div class="flex-1 relative h-[60px] cursor-pointer" id="r-track" title="Clic para saltar a ese año">
+        <div class="absolute left-0 right-0 top-1 h-[38px] flex items-end gap-[2px]" id="r-histogram"></div>
+        <div class="absolute top-0 bottom-3 w-[2px] bg-white rounded-full pointer-events-none" style="left:0;box-shadow:0 0 10px 2px rgba(255,255,255,.5)" id="r-cursor"></div>
+        <div class="absolute left-0 right-0 bottom-0 h-3" id="r-ticks"></div>
+      </div>
+      <div class="text-right pr-3 flex-shrink-0">
+        <div class="text-[11px] uppercase tracking-[.08em] text-fg-3" id="r-state">En pausa</div>
+        <div class="font-mono text-sm">1906 → <span class="text-white" id="r-state-year">1906</span> → 2026</div>
+      </div>
+    </div>
+
+    <!-- ================= MODO MI COMUNA ================= -->
+    <!-- PANEL IZQUIERDO: LA COMUNA Y SU CIUDAD -->
+    <aside class="mode-micomuna hidden liquid-glass rounded-3xl p-6 w-[380px] absolute left-6 top-[104px] panel-scroll" style="z-index: 20;" id="c-panel">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3" id="c-region">Mi comuna</div>
+      <h2 class="font-instrument text-[80px] leading-none tracking-tight mt-1" id="c-name">—</h2>
+      <div class="mt-5 flex items-end gap-5">
+        <div>
+          <svg id="c-thumb" class="w-[120px] h-[120px] rounded-2xl border border-white/20 bg-white/[.03] block" viewBox="0 0 120 120" aria-label="Silueta de la comuna con su zona urbana"></svg>
+          <div class="font-mono text-xs mt-2" id="c-area">—</div>
+          <div class="text-[11px] text-fg-3">comuna</div>
+        </div>
+        <div class="pb-1 min-w-0">
+          <div class="font-instrument text-5xl leading-none" id="c-urban-share">—</div>
+          <div class="text-xs text-fg-2 mt-2 leading-relaxed" id="c-urban-text">—</div>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-5">
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Sismos Mw ≥ 5</div>
+          <div class="font-mono text-2xl mt-0.5" id="c-mw5">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5">epicentro dentro</div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Bajo la ciudad</div>
+          <div class="font-mono text-2xl mt-0.5" id="c-under">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="c-under-when"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 px-3 py-2.5">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Prof. media</div>
+          <div class="font-mono text-2xl mt-0.5"><span id="c-depth">—</span><span class="text-sm text-fg-3"> km</span></div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5">de los Mw ≥ 5</div>
+        </div>
+        <button class="rounded-2xl border border-white/10 px-3 py-2.5 text-left hover:border-white/30" id="c-largest-btn" title="Ver este sismo en Explorar">
+          <div class="text-[11px] uppercase tracking-[.08em] text-fg-3">Mayor sismo</div>
+          <div class="font-mono text-2xl mt-0.5" id="c-largest">—</div>
+          <div class="font-mono text-[11px] text-fg-3 mt-0.5" id="c-largest-when"></div>
+        </button>
+      </div>
+      <div class="mt-4 text-xs text-fg-2 leading-relaxed" id="c-note"></div>
+    </aside>
+
+    <!-- PANEL DERECHO: ACTIVIDAD RECIENTE, DÉCADAS Y Gi* -->
+    <aside class="mode-micomuna hidden liquid-glass rounded-3xl p-6 w-[380px] absolute right-6 top-[104px] panel-scroll" style="z-index: 20;" id="c-activity">
+      <div class="flex items-baseline justify-between">
+        <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Últimos 3 meses</div>
+        <div class="font-mono text-[11px] text-fg-3" id="c-recent-range">—</div>
+      </div>
+      <div class="font-instrument text-6xl leading-none tracking-tight mt-2" id="c-recent">—</div>
+      <div class="text-xs text-fg-2 mt-1" id="c-recent-text">—</div>
+      <div class="flex items-end gap-3 h-[110px] mt-4" id="c-months"></div>
+      <div class="text-[10px] text-fg-3 mt-1" id="c-months-note">* mes incompleto</div>
+      <div class="border-t border-line mt-4 pt-4">
+        <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-3">Sismos Mw ≥ 4 por década</div>
+        <div class="flex items-end gap-2 h-[84px]" id="c-decades"></div>
+      </div>
+      <div class="border-t border-line mt-4 pt-4 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Zona caliente (Gi*)</div>
+          <div class="text-xs text-fg-2 mt-1" id="c-gi-text">Hexágonos de 25 km sin réplicas</div>
+        </div>
+        <span class="px-3 py-1 rounded-full border border-white/15 text-xs text-fg-2 whitespace-nowrap" id="c-gi">—</span>
+      </div>
+    </aside>
+
+    <!-- LEYENDA DE PROFUNDIDAD -->
+    <div class="mode-micomuna hidden liquid-glass rounded-3xl px-5 py-4 absolute right-[440px] bottom-6" style="z-index: 20;">
+      <div class="text-[11px] uppercase tracking-[.08em] text-fg-3 mb-2">Profundidad (km)</div>
+      <div class="flex h-2 w-56 rounded-full overflow-hidden" id="c-depth-ramp"></div>
+      <div class="flex justify-between font-mono text-[10px] text-fg-3 mt-1"><span>0</span><span>70</span><span>150</span><span>300+</span></div>
+      <div class="flex items-center gap-3 mt-3 text-[11px] text-fg-2">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-white/60"></span>Zona urbana</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm border border-white/70"></span>Comuna</span>
+      </div>
+    </div>
+
+    <!-- ================= MODO PLACA 3D (versión reducida: mapa por profundidad + corte) ================= -->
+    <div class="mode-placa3d hidden absolute left-6 top-[104px] w-[620px] pointer-events-none" style="z-index: 20;">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-2 mb-1" style="text-shadow: 0 0 12px rgba(0,0,0,.95);">Placa 3D · profundidad de los sismos</div>
+      <div class="font-instrument leading-none tracking-tight" id="p-title">La placa de Nazca</div>
+      <div class="text-lg text-white mt-3" style="text-shadow: 0 0 24px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.9), 0 2px 4px rgba(0,0,0,.9);">se hunde bajo Sudamérica unos 7 cm al año. Los sismos dibujan su forma.</div>
+    </div>
+
+    <aside class="mode-placa3d hidden liquid-glass rounded-3xl p-6 w-[340px] absolute right-6 top-[104px]" style="z-index: 20;" id="p-stats">
+      <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-2">Sismos con profundidad</div>
+      <div class="font-instrument text-6xl leading-none tracking-tight" id="p-total">—</div>
+      <div class="font-mono text-xs text-fg-2 mt-2">desde 1960 · 17° a 45° S</div>
+      <div class="flex flex-col text-sm mt-5">
+        <div class="flex items-center justify-between border-b border-line py-2.5"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:#7dd3fc"></span><span class="text-fg-2">Superficiales · &lt; 70 km</span></span><span class="font-mono" id="p-shallow">—</span></div>
+        <div class="flex items-center justify-between border-b border-line py-2.5"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:#6366f1"></span><span class="text-fg-2">Intermedios · 70–300 km</span></span><span class="font-mono" id="p-intermediate">—</span></div>
+        <div class="flex items-center justify-between border-b border-line py-2.5"><span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full" style="background:#a855f7"></span><span class="text-fg-2">Profundos · &gt; 300 km</span></span><span class="font-mono" id="p-deep">—</span></div>
+        <div class="flex items-center justify-between py-2.5"><span class="text-fg-2">Más profundo</span><span class="font-mono" id="p-max">—</span></div>
+      </div>
+      <div class="mt-3">
+        <div class="text-[11px] uppercase tracking-[.08em] text-fg-3 mb-2">Profundidad (km)</div>
+        <div class="flex h-2 rounded-full overflow-hidden" id="p-depth-ramp"></div>
+        <div class="flex justify-between font-mono text-[10px] text-fg-3 mt-1"><span>0</span><span>70</span><span>150</span><span>300+</span></div>
+      </div>
+      <div class="border-t border-line mt-5 pt-4 text-sm">
+        <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-fg-2">Inclinar el mapa</span><button class="toggle" id="p-pitch" aria-pressed="false" title="Inclinar el mapa"></button></label>
+      </div>
+    </aside>
+
+    <div class="mode-placa3d hidden liquid-glass rounded-3xl p-5 absolute left-6 bottom-6 w-[980px] max-w-[calc(100%-112px)]" style="z-index: 20;" id="p-section">
+      <div class="flex items-start justify-between gap-4 mb-2">
+        <div>
+          <div class="text-[13px] uppercase tracking-[.08em] text-fg-3">Corte oeste–este · <span id="p-band-label">20° a 24° S</span></div>
+          <div class="text-sm text-fg-2 mt-1" id="p-section-text">—</div>
+        </div>
+        <div class="flex gap-1 flex-shrink-0" id="p-bands">
+          <button data-band="norte">Norte · 20–24° S</button>
+          <button data-band="centro">Centro · 32–35° S</button>
+          <button data-band="sur">Sur · 36–39° S</button>
+        </div>
+      </div>
+      <div class="relative">
+        <canvas id="p-chart" class="w-full h-[300px] block" role="img" aria-label="Corte de profundidad de los sismos"></canvas>
+        <div id="p-tip" class="chart-tip hidden"></div>
+      </div>
+    </div>
+
     <!-- CONTROLES DEL MAPA -->
-    <div class="absolute right-6 bottom-6 flex flex-col gap-2" style="z-index: 20;">
-      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-in" title="Acercar"><iconify-icon icon="lucide:plus"></iconify-icon></button>
-      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-out" title="Alejar"><iconify-icon icon="lucide:minus"></iconify-icon></button>
-      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-home" title="Ver todo Chile"><iconify-icon icon="lucide:locate"></iconify-icon></button>
+    <div class="absolute right-6 bottom-6 flex flex-col gap-2" style="z-index: 20;" id="map-controls">
+      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-in" title="Acercar"><ui-icon name="plus"></ui-icon></button>
+      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-out" title="Alejar"><ui-icon name="minus"></ui-icon></button>
+      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-home" title="Ver todo Chile"><ui-icon name="locate"></ui-icon></button>
     </div>
   </div>
 
