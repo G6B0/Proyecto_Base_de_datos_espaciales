@@ -6,11 +6,15 @@
   <title>Sismos Chile · Observatorio</title>
   <!-- Librerías locales (vendor/) para que la demo funcione sin internet. -->
   <script src="/vendor/tailwindcss-3.4.1.js"></script>
+  <!-- Sin esto, la clase font-mono de Tailwind pisa la de observatorio.css. -->
+  <script>tailwind.config = { theme: { extend: { fontFamily: {
+    sans: ['Inter', 'system-ui', 'sans-serif'],
+    mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+  } } } };</script>
   <link rel="stylesheet" href="/vendor/maplibre-gl.css">
   <script src="/vendor/maplibre-gl.js"></script>
-  <!-- Pendiente para el ensayo sin internet: tipografías e íconos locales. -->
-  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Tipografías e íconos también locales (css/fonts.css y js/ui/icons.js). -->
+  <link rel="stylesheet" href="/css/fonts.css">
   <link rel="stylesheet" href="/css/observatorio.css">
 </head>
 <body>
@@ -41,7 +45,7 @@
       </nav>
       <div class="flex items-center gap-4 w-[340px] justify-end pointer-events-auto">
         <div class="liquid-glass rounded-full flex items-center px-4 py-2.5 w-56">
-          <iconify-icon icon="lucide:search" class="text-fg-3 text-sm mr-2"></iconify-icon>
+          <ui-icon name="search" class="text-fg-3 text-sm mr-2"></ui-icon>
           <input type="text" placeholder="Buscar comuna o ciudad…" class="bg-transparent border-none outline-none text-sm text-white w-full placeholder:text-[var(--fg-3)]">
         </div>
         <div class="liquid-glass rounded-full flex items-center gap-2 px-3 py-2 text-xs text-fg-2 whitespace-nowrap" id="live-chip">
@@ -94,7 +98,7 @@
       <div class="border-t border-line pt-5 relative">
         <div class="text-[13px] uppercase tracking-[.08em] text-fg-3 mb-2">Región</div>
         <button id="f-region" class="w-full flex justify-between items-center py-1 text-sm text-fg-2 hover:text-white">
-          <span id="f-region-label">Todas las regiones</span><iconify-icon icon="lucide:chevron-down"></iconify-icon>
+          <span id="f-region-label">Todas las regiones</span><ui-icon name="chevron-down"></ui-icon>
         </button>
         <div id="f-region-menu" class="hidden absolute left-0 right-0 top-full mt-2 p-2 rounded-2xl flex flex-col gap-0.5 max-h-[360px] overflow-y-auto"
              style="z-index: 40; background: rgba(8,9,11,0.92); backdrop-filter: blur(14px); box-shadow: inset 0 1px 1px rgba(255,255,255,.1), 0 0 0 1px rgba(255,255,255,.12);"></div>
@@ -186,7 +190,7 @@
     <!-- LINEA DE TIEMPO: sismos Mw >= 4 por año (datos reales) -->
     <div class="mode-explorar liquid-glass rounded-full absolute left-6 right-[88px] bottom-6 h-[88px] px-4 flex items-center gap-4" style="z-index: 20;">
       <button class="liquid-glass-circle w-14 h-14 text-white flex-shrink-0" title="Próximamente: modo Replay">
-        <iconify-icon icon="lucide:play" class="text-xl ml-0.5"></iconify-icon>
+        <ui-icon name="play" class="text-xl ml-0.5"></ui-icon>
       </button>
       <div class="flex gap-1 flex-shrink-0">
         <button class="px-2.5 py-1 rounded-full bg-white text-black text-xs font-mono">1×</button>
@@ -276,7 +280,7 @@
 
     <!-- REPRODUCIR LAS RÉPLICAS -->
     <div class="mode-anatomia hidden liquid-glass rounded-full absolute left-6 right-[568px] bottom-6 h-[72px] px-3 flex items-center gap-4" style="z-index: 20;">
-      <button class="liquid-glass-circle w-12 h-12 text-white flex-shrink-0" id="a-play" title="Reproducir las réplicas"><iconify-icon icon="lucide:play" class="text-lg ml-0.5" id="a-play-icon"></iconify-icon></button>
+      <button class="liquid-glass-circle w-12 h-12 text-white flex-shrink-0" id="a-play" title="Reproducir las réplicas"><ui-icon name="play" class="text-lg ml-0.5" id="a-play-icon"></ui-icon></button>
       <div class="flex-1 min-w-0">
         <div class="flex justify-between text-[11px] text-fg-3 mb-0.5"><span>Reproducir las réplicas (tiempo en escala logarítmica)</span><span class="font-mono" id="a-span">—</span></div>
         <div id="a-time" aria-label="Tiempo desde el terremoto"></div>
@@ -286,9 +290,9 @@
 
     <!-- CONTROLES DEL MAPA -->
     <div class="absolute right-6 bottom-6 flex flex-col gap-2" style="z-index: 20;" id="map-controls">
-      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-in" title="Acercar"><iconify-icon icon="lucide:plus"></iconify-icon></button>
-      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-out" title="Alejar"><iconify-icon icon="lucide:minus"></iconify-icon></button>
-      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-home" title="Ver todo Chile"><iconify-icon icon="lucide:locate"></iconify-icon></button>
+      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-in" title="Acercar"><ui-icon name="plus"></ui-icon></button>
+      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-zoom-out" title="Alejar"><ui-icon name="minus"></ui-icon></button>
+      <button class="liquid-glass-circle w-12 h-12 text-white" id="btn-home" title="Ver todo Chile"><ui-icon name="locate"></ui-icon></button>
     </div>
   </div>
 

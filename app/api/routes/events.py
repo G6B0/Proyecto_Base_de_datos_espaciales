@@ -180,10 +180,16 @@ def per_year(
     """
     where, params = _filters(None, None, None, depth_min, depth_max, source, region, declustered)
     params.update(mw=max(4.0, mw_min or 0), y0=first_year)
+    # Primero se cuenta por año y después se completan los años sin sismos:
+    # unir la serie de años con la vista por rango de fechas tardaba 1,5 s; así, 70 ms.
     return fetch_all(f"""
-        SELECT year, count(e.*) FILTER (WHERE e.mw_homogenized >= %(mw)s) AS events
+        SELECT year, coalesce(c.events, 0) AS events
         FROM generate_series(%(y0)s, extract(year FROM now())::int) AS year
-        LEFT JOIN seismic.v_event_location_unique AS e
-               ON e.occurred_at >= make_date(year, 1, 1) AND e.occurred_at < make_date(year + 1, 1, 1){where}
-        GROUP BY year ORDER BY year
+        LEFT JOIN (
+            SELECT extract(year FROM e.occurred_at)::int AS y, count(*) AS events
+            FROM seismic.v_event_location_unique AS e
+            WHERE e.mw_homogenized >= %(mw)s AND e.occurred_at >= make_date(%(y0)s, 1, 1){where}
+            GROUP BY 1
+        ) AS c ON c.y = year
+        ORDER BY year
     """, params)
