@@ -60,7 +60,7 @@ La "cáscara" de las cinco pantallas es HTML y CSS que ya funciona: barra superi
 | **Anatomía**: réplicas, elipse y Omori | Réplicas como capa; la elipse se calcula en SQL con la covarianza de las coordenadas; Omori con conteos en intervalos logarítmicos | `GET /api/sequences/{event_id}` (necesita el paso 3 del plan: réplicas) |
 | **Anatomía**: contornos MMI y población expuesta | Capas `line`/`fill` con los colores oficiales del USGS | `GET /api/shakemap/{event_id}` (parte de Ignacio, pasos 6 y 7) |
 | **Mi comuna** | Buscador → zoom a la comuna, su contorno, su ciudad y sus sismos coloreados por profundidad | `GET /api/search?q=calama`, `GET /api/communes/{codigo}` (versión con parámetros de las consultas 3, 14 y 15) |
-| Zonas calientes Gi\* | Capa de hexágonos activable | `GET /api/hotspots` (parte de Ignacio, paso 8) |
+| Zonas calientes Gi\* | Capa de hexágonos activable (hecha el 08-12; `app/web/js/hotspots.js`) | `GET /api/hotspots?catalog=completo\|sin_replicas` (`app/api/routes/hotspots.py`, lee las tablas del paso 8) |
 
 **Por qué teselas vectoriales para los sismos:** mandar los 61.133 sismos como GeoJSON pesa varios MB en cada filtro. Con `ST_AsMVT` PostGIS entrega solo lo que se ve en cada nivel de zoom, ya recortado y comprimido. Además es un buen ejemplo para el informe de cómo la base espacial sirve directamente a la interfaz.
 
@@ -105,7 +105,7 @@ La primera vez crea `app\.venv` e instala `app\requirements.txt`; después abre 
 Cada paso deja algo que se ve en el navegador:
 
 1. **Esqueleto** (hecho el 22-11): FastAPI sirviendo `index.html` con la cáscara del diseño; mapa con tierra y regiones desde la base; los sismos por teselas vectoriales con la rampa de colores. Ya se ve "Explorar".
-2. **Explorar completo** (hecho el 22-11; "Ocultar réplicas" y el papel de cada sismo en su secuencia desde el 23-11; falta la capa Gi\* de Ignacio): filtros conectados, ficha del sismo al hacer clic, histograma real.
+2. **Explorar completo** (hecho el 22-11; "Ocultar réplicas" y el papel de cada sismo en su secuencia desde el 23-11; capa de zonas calientes Gi\* desde el 08-12, que sigue a "Ocultar réplicas" para comparar con y sin réplicas): filtros conectados, ficha del sismo al hacer clic, histograma real.
 3. **Replay** (2–3 dic): animación 1906–2026.
 4. **Anatomía** (hecho el 24-11, antes de lo planeado): secuencias destacadas o cualquier sismo de una secuencia (botón "Ver anatomía" de la ficha o clic en el mapa), réplicas que se pueden reproducir en el tiempo (escala logarítmica), ventana de Gardner-Knopoff, elipse, comparación con ST-DBSCAN y curva de Omori con tooltip. La URL guarda la secuencia (`#anatomia/23734`). Faltan los contornos MMI y la población expuesta, que llegan con el módulo de Ignacio (`intensity.js`, contrato en el plan, sección 6.5).
 5. **Placa 3D y Mi comuna** (4–5 dic).

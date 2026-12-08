@@ -5,6 +5,7 @@ import { fmt, getJSON } from './api.js';
 import { createRange } from './ui/range.js';
 import { eventTilesUrl, fitChile } from './map.js';
 import { loadHistogram } from './modes/explorar.js';
+import { hideHotspots, showHotspots } from './hotspots.js';
 
 const $ = (id) => document.getElementById(id);
 const YEAR_FLOOR = 1900; // el control izquierdo en 1900 = sin límite (incluye 1513–1899)
@@ -12,7 +13,7 @@ const DEPTH_MAX = 700;
 
 export function setupFilters(map, summary) {
   const lastYear = summary.last_year;
-  const state = { years: [YEAR_FLOOR, lastYear], mw: 0, depth: [0, DEPTH_MAX], region: null, source: 'ambas', declustered: false };
+  const state = { years: [YEAR_FLOOR, lastYear], mw: 0, depth: [0, DEPTH_MAX], region: null, source: 'ambas', declustered: false, hotspots: false };
   let regions = [];
 
   const query = () => {
@@ -121,7 +122,21 @@ export function setupFilters(map, summary) {
     $('f-declustered-toggle').classList.toggle('on', state.declustered);
     $('f-declustered').setAttribute('aria-pressed', String(state.declustered));
   }
-  $('f-declustered').addEventListener('click', () => { state.declustered = !state.declustered; renderDeclustered(); apply(); });
+  $('f-declustered').addEventListener('click', () => {
+    state.declustered = !state.declustered;
+    renderDeclustered();
+    renderHotspots();
+    apply();
+  });
+
+  // Zonas calientes Gi*: el catálogo sigue a "Ocultar réplicas".
+  function renderHotspots() {
+    $('f-gi-toggle').classList.toggle('on', state.hotspots);
+    $('f-gi').setAttribute('aria-pressed', String(state.hotspots));
+    if (state.hotspots) showHotspots(map, state.declustered ? 'sin_replicas' : 'completo').catch(console.error);
+    else hideHotspots(map);
+  }
+  $('f-gi').addEventListener('click', () => { state.hotspots = !state.hotspots; renderHotspots(); });
 
   // Limpiar.
   $('f-reset').addEventListener('click', () => {
@@ -130,6 +145,7 @@ export function setupFilters(map, summary) {
     state.depth = [0, DEPTH_MAX]; depth.set(state.depth);
     state.source = 'ambas'; renderSource();
     state.declustered = false; renderDeclustered();
+    if (state.hotspots) renderHotspots(); // vuelve al catálogo completo
     if (state.region) selectRegion(null); else apply();
   });
 

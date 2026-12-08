@@ -17,6 +17,9 @@ const radius = (k) => ['interpolate', ['linear'], ['zoom'],
 const RADIUS = radius(1);
 export const OPACITY = ['step', MW, 0.25, 4, 0.45, 5, 0.7, 6, 0.92];
 export { radius };
+// Zonas calientes Gi*: rampa secuencial de un solo tono (blanco sobre el mapa
+// oscuro) para que los sismos conserven su color.
+export const GI_OPACITY = { caliente_90: 0.12, caliente_95: 0.24, caliente_99: 0.4 };
 const EMPTY = { type: 'FeatureCollection', features: [] };
 
 export function eventTilesUrl(filters = {}) {
@@ -41,6 +44,8 @@ export function createMap() {
         regiones: { type: 'geojson', data: '/api/areas?level=region' },
         events: { type: 'vector', tiles: [eventTilesUrl()], minzoom: 0, maxzoom: 10 },
         selected: { type: 'geojson', data: EMPTY },
+        // Zonas calientes Gi* (js/hotspots.js): solo los hexágonos significativos.
+        gi: { type: 'geojson', data: EMPTY },
         // Modo Anatomía: miembros de la secuencia, ventana de Gardner-Knopoff y elipse.
         'seq-events': { type: 'geojson', data: EMPTY },
         'seq-window': { type: 'geojson', data: EMPTY },
@@ -52,6 +57,22 @@ export function createMap() {
         { id: 'paises-line', type: 'line', source: 'paises', paint: { 'line-color': 'rgba(255,255,255,0.08)', 'line-width': 0.6 } },
         { id: 'regiones-fill', type: 'fill', source: 'regiones', paint: { 'fill-color': '#111419' } },
         { id: 'regiones-line', type: 'line', source: 'regiones', paint: { 'line-color': 'rgba(255,255,255,0.18)', 'line-width': 0.6 } },
+        {
+          id: 'gi-fill', type: 'fill', source: 'gi',
+          paint: {
+            'fill-color': '#ffffff',
+            'fill-opacity': ['match', ['get', 'class'],
+              'caliente_99', GI_OPACITY.caliente_99, 'caliente_95', GI_OPACITY.caliente_95, 'caliente_90', GI_OPACITY.caliente_90, 0.06],
+          },
+        },
+        {
+          id: 'gi-line', type: 'line', source: 'gi',
+          paint: {
+            'line-color': '#ffffff',
+            'line-opacity': ['case', ['get', 'bonferroni'], 0.85, 0.18],
+            'line-width': ['case', ['get', 'bonferroni'], 1.2, 0.5],
+          },
+        },
         {
           id: 'events-halo', type: 'circle', source: 'events', 'source-layer': 'events',
           filter: ['>=', MW, 7.5],
