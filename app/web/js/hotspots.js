@@ -34,6 +34,11 @@ export async function showHotspots(map, catalog) {
   renderLegend(data.summary, catalog);
 }
 
+// Al volver a Explorar desde otro modo, que la opacidad de los sismos siga a la capa.
+export function restoreHotspotDim(map) {
+  dimEvents(map, current !== null);
+}
+
 export function hideHotspots(map) {
   current = null;
   map.getSource('gi').setData(EMPTY);
