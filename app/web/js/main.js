@@ -10,10 +10,11 @@ import { restoreHotspotDim, setupHotspotHover } from './hotspots.js';
 import { enableClicks, loadHistogram, loadSummary, restoreSelection, selectedEvent, showEvent } from './modes/explorar.js';
 import { enterAnatomia, exitAnatomia, openSequence, setupAnatomia, setupOmoriHover, showOmori } from './modes/anatomia.js';
 import { currentCommune, enterMiComuna, exitMiComuna, openCommune, setupMiComuna, setupSearch } from './modes/micomuna.js';
+import { enterReplay, exitReplay, setupReplay } from './modes/replay.js';
 
 const map = createMap();
 const $ = (id) => document.getElementById(id);
-const MODES = ['explorar', 'anatomia', 'micomuna'];
+const MODES = ['explorar', 'replay', 'anatomia', 'micomuna'];
 let mode = null;
 let sequenceEvent = null; // sismo con que se abrió la última secuencia
 
@@ -39,7 +40,7 @@ function renderNav() {
   });
 }
 
-async function setMode(next, { eventId, commune } = {}) {
+async function setMode(next, { eventId, commune, speed, autoplay } = {}) {
   if (!MODES.includes(next)) return;
   const leaving = mode;
   mode = next;
@@ -53,8 +54,17 @@ async function setMode(next, { eventId, commune } = {}) {
     exitMiComuna();
     if (next === 'explorar') restoreSelection(map);
   }
+  if (leaving === 'replay' && next !== 'replay') {
+    exitReplay();
+    if (next === 'explorar') restoreSelection(map);
+  }
 
-  if (next === 'micomuna') {
+  if (next === 'replay') {
+    if (leaving === 'anatomia') exitAnatomia();
+    setSelected(map, null, null);
+    history.replaceState(null, '', '#replay');
+    await enterReplay({ speed, autoplay });
+  } else if (next === 'micomuna') {
     if (leaving === 'anatomia') exitAnatomia();
     if (leaving !== 'micomuna') {
       enterMiComuna();
@@ -112,6 +122,10 @@ map.on('load', async () => {
     onShowEvent: async (id) => { await setMode('explorar'); await showEvent(map, id); },
   });
   setupSearch({ onPick: (code) => setMode('micomuna', { commune: code }) });
+  setupReplay(map);
+  // La línea de tiempo de Explorar lleva a Replay (play y velocidades).
+  $('e-play').addEventListener('click', () => setMode('replay', { autoplay: true }));
+  document.querySelectorAll('[data-e-speed]').forEach((b) => b.addEventListener('click', () => setMode('replay', { speed: Number(b.dataset.eSpeed), autoplay: true })));
   checkHealth();
   loadSummary().then((summary) => setupFilters(map, summary)).catch(console.error);
   loadHistogram().catch(console.error);
@@ -126,6 +140,8 @@ map.on('load', async () => {
   }
   if (hashMode === 'anatomia') {
     setMode('anatomia', { eventId: hashId ? Number(hashId) : undefined });
+  } else if (hashMode === 'replay') {
+    setMode('replay');
   } else if (hashMode === 'micomuna') {
     setMode('micomuna', { commune: hashId });
   } else {

@@ -113,6 +113,9 @@ ui-icon { display: inline-flex; align-items: center; justify-content: center; li
 /* En Anatomía los controles del mapa suben sobre la curva de Omori. */
 .controls-raised { bottom: 268px !important; }
 
+/* Replay: el año gigante del diseño (200 px; 150 px en pantallas bajas). */
+#r-year { font-size: 200px; }
+
 /* Pantallas bajas (notebook con 900 px o menos de alto útil): los paneles de
    Explorar se compactan para no quedar debajo de la línea de tiempo. Los id
    ganan a las clases de Tailwind sin !important. */
@@ -127,4 +130,5 @@ ui-icon { display: inline-flex; align-items: center; justify-content: center; li
   #detail .mb-5 { margin-bottom: 14px; }
   #detail .py-2\.5 { padding-top: 8px; padding-bottom: 8px; }
   #credits { left: 380px; bottom: 120px; }
+  #r-year { font-size: 150px; }
 }

@@ -12,8 +12,10 @@ export const MW_COLOR = ['interpolate', ['linear'], MW,
 // radio base (px) = 0,6 + 0,18 * (Mw - 3)^2   -> Mw 5: 1,3 · Mw 8: 5,1
 const BASE_RADIUS = ['+', 0.6, ['*', 0.18, ['^', ['-', ['max', MW, 3], 3], 2]]];
 // MapLibre solo acepta ['zoom'] en el nivel superior: cada factor va dentro de la interpolación.
+// k puede ser un número o una expresión (Replay agranda los sismos del último año).
+const times = (a, k) => (typeof k === 'number' ? a * k : ['*', a, k]);
 const radius = (k) => ['interpolate', ['linear'], ['zoom'],
-  3, ['*', BASE_RADIUS, 1.0 * k], 6, ['*', BASE_RADIUS, 2.0 * k], 9, ['*', BASE_RADIUS, 3.5 * k]];
+  3, ['*', BASE_RADIUS, times(1.0, k)], 6, ['*', BASE_RADIUS, times(2.0, k)], 9, ['*', BASE_RADIUS, times(3.5, k)]];
 const RADIUS = radius(1);
 export const OPACITY = ['step', MW, 0.25, 4, 0.45, 5, 0.7, 6, 0.92];
 export { radius };
@@ -53,6 +55,10 @@ export function createMap() {
         'com-outline': { type: 'geojson', data: EMPTY },
         'com-urban': { type: 'geojson', data: EMPTY },
         'com-events': { type: 'geojson', data: EMPTY },
+        // Modo Replay: todos los sismos desde 1906 (t = año decimal) y las ondas de los Mw >= 7.
+        replay: { type: 'geojson', data: EMPTY },
+        'replay-recent': { type: 'geojson', data: EMPTY },
+        'replay-waves': { type: 'geojson', data: EMPTY },
         // Modo Anatomía: miembros de la secuencia, ventana de Gardner-Knopoff y elipse.
         'seq-events': { type: 'geojson', data: EMPTY },
         'seq-window': { type: 'geojson', data: EMPTY },
@@ -119,6 +125,30 @@ export function createMap() {
         // La ciudad va sobre los sismos: es pequeña (Calama: 0,2 % de la comuna) y es lo que se busca.
         { id: 'com-urban', type: 'fill', source: 'com-urban', layout: { visibility: 'none' }, paint: { 'fill-color': '#ffffff', 'fill-opacity': 0.75 } },
         { id: 'com-outline', type: 'line', source: 'com-outline', layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 1.6, 'line-opacity': 0.85 } },
+        // Replay en dos capas (ver js/modes/replay.js): 'replay' tiene los 61 mil sismos y solo
+        // cambia de filtro cada medio segundo (cada cambio reprocesa todo en el worker);
+        // 'replay-recent' tiene los del último año, con su edad (a) ya calculada en cada cuadro.
+        {
+          id: 'replay', type: 'circle', source: 'replay', layout: { visibility: 'none' },
+          filter: ['<=', ['get', 't'], 0],
+          paint: { 'circle-color': MW_COLOR, 'circle-radius': RADIUS, 'circle-opacity': 0.5 },
+        },
+        {
+          id: 'replay-recent', type: 'circle', source: 'replay-recent', layout: { visibility: 'none' },
+          paint: {
+            'circle-color': MW_COLOR,
+            'circle-radius': radius(['case', ['<', ['get', 'a'], 0.5], 1.6, 1]),
+            'circle-opacity': ['interpolate', ['linear'], ['get', 'a'], 0, 0.95, 0.25, 0.8, 1, 0.55, 5, 0.35],
+          },
+        },
+        {
+          id: 'replay-waves', type: 'circle', source: 'replay-waves', layout: { visibility: 'none' },
+          paint: {
+            'circle-radius': ['get', 'r'], 'circle-color': 'rgba(0,0,0,0)',
+            'circle-stroke-color': '#fffde7', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': ['get', 'o'],
+            'circle-pitch-alignment': 'map',
+          },
+        },
         {
           id: 'selected-outer', type: 'circle', source: 'selected',
           paint: { 'circle-radius': 28, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': 'rgba(255,255,255,0.25)', 'circle-stroke-width': 1 },
