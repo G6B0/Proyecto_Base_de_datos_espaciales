@@ -526,7 +526,11 @@ FROM seismic.earthquake_event AS e
 JOIN seismic.event_intensity_exposure AS x6 ON x6.earthquake_event_id = e.earthquake_event_id AND x6.mmi = 6
 LEFT JOIN seismic.event_intensity_exposure AS x7 ON x7.earthquake_event_id = e.earthquake_event_id AND x7.mmi = 7
 LEFT JOIN seismic.event_intensity_exposure AS x8 ON x8.earthquake_event_id = e.earthquake_event_id AND x8.mmi = 8
-LEFT JOIN seismic.event_population_exposure AS ring ON ring.earthquake_event_id = e.earthquake_event_id
+-- El anillo se toma del registro del catalogo unico (el del CSN si el sismo tiene par),
+-- el mismo que muestra la interfaz.
+LEFT JOIN seismic.event_match AS pair ON pair.usgs_event_id = e.earthquake_event_id
+LEFT JOIN seismic.event_population_exposure AS ring
+       ON ring.earthquake_event_id = coalesce(pair.csn_event_id, e.earthquake_event_id)
 LEFT JOIN seismic.event_urban_area AS near ON near.earthquake_event_id = e.earthquake_event_id AND near.distance_rank = 1
 LEFT JOIN seismic.urban_area AS city ON city.urban_area_id = near.urban_area_id
 WHERE e.mw_homogenized >= 7
