@@ -78,6 +78,31 @@ def _points():
     return row["data"]
 
 
+@router.get("/api/plate/outline")
+def plate_outline():
+    return _outline()
+
+
+@lru_cache(maxsize=1)
+def _outline():
+    """Límites de las regiones como líneas, simplificados (~1 km) y recortados a la vista 3D."""
+    row = fetch_one("""
+        WITH b AS (
+            SELECT ST_ClipByBox2D(ST_Simplify(ST_Boundary(a.geom), 0.01),
+                                  ST_MakeEnvelope(-80, -47, -60, -15, 4326)) AS g
+            FROM seismic.administrative_area AS a
+            WHERE a.level = 'region'
+        ),
+        lines AS (
+            SELECT (ST_Dump(g)).geom AS g FROM b WHERE NOT ST_IsEmpty(g)
+        )
+        SELECT json_agg(ST_AsGeoJSON(g, 3)::json -> 'coordinates') AS data
+        FROM lines
+        WHERE ST_GeometryType(g) = 'ST_LineString' AND ST_NPoints(g) >= 2
+    """)
+    return {"lines": row["data"] or []}
+
+
 @router.get("/api/plate/section")
 def plate_section(band: Literal["norte", "centro", "sur"] = "norte"):
     return _section(band)
