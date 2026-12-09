@@ -447,7 +447,15 @@
       </div>
       <div class="border-t border-line mt-5 pt-4 text-sm">
         <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-fg-2">Ver bajo tierra (3D)</span><button class="toggle" id="p-3d" aria-pressed="false" title="Ver los sismos bajo tierra"></button></label>
-        <div class="hidden font-mono text-[11px] text-fg-3 mt-2 leading-relaxed" id="p-3d-hint">Profundidad exagerada ×3. Clic derecho y arrastrar para girar; la cortina marca el corte.</div>
+        <div class="hidden" id="p-3d-hint">
+          <div class="flex flex-wrap gap-1 mt-3" id="p-3d-views">
+            <button data-view="inicio" class="px-3 py-1 rounded-full text-xs text-fg-2 border border-white/15 hover:text-white">Inicio</button>
+            <button data-view="arriba" class="px-3 py-1 rounded-full text-xs text-fg-2 border border-white/15 hover:text-white">Arriba</button>
+            <button data-view="sur" class="px-3 py-1 rounded-full text-xs text-fg-2 border border-white/15 hover:text-white">Del sur</button>
+            <button data-view="abajo" class="px-3 py-1 rounded-full text-xs text-fg-2 border border-white/15 hover:text-white">Desde abajo</button>
+          </div>
+          <div class="font-mono text-[11px] text-fg-3 mt-2 leading-relaxed">Arrastra para girar (también por debajo), clic derecho para mover y rueda para acercar. Profundidad exagerada ×3; la cortina marca el corte.</div>
+        </div>
       </div>
     </aside>
 

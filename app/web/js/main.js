@@ -11,7 +11,7 @@ import { enableClicks, loadHistogram, loadSummary, restoreSelection, selectedEve
 import { enterAnatomia, exitAnatomia, openSequence, setupAnatomia, setupOmoriHover, showOmori } from './modes/anatomia.js';
 import { currentCommune, enterMiComuna, exitMiComuna, openCommune, setupMiComuna, setupSearch } from './modes/micomuna.js';
 import { enterReplay, exitReplay, setupReplay } from './modes/replay.js';
-import { enterPlaca, exitPlaca, setupPlaca } from './modes/placa.js';
+import { enterPlaca, exitPlaca, placaHome, placaZoom, setupPlaca } from './modes/placa.js';
 
 const map = createMap();
 const $ = (id) => document.getElementById(id);
@@ -19,9 +19,9 @@ const MODES = ['explorar', 'replay', 'placa3d', 'anatomia', 'micomuna'];
 let mode = null;
 let sequenceEvent = null; // sismo con que se abrió la última secuencia
 
-$('btn-zoom-in').addEventListener('click', () => map.zoomIn());
-$('btn-zoom-out').addEventListener('click', () => map.zoomOut());
-$('btn-home').addEventListener('click', () => fitChile(map));
+$('btn-zoom-in').addEventListener('click', () => placaZoom(1.4) || map.zoomIn());
+$('btn-zoom-out').addEventListener('click', () => placaZoom(1 / 1.4) || map.zoomOut());
+$('btn-home').addEventListener('click', () => placaHome() || fitChile(map));
 
 async function checkHealth() {
   try {
