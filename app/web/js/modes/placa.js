@@ -1,9 +1,11 @@
-// Modo Placa 3D (versión reducida): el mapa colorea los sismos por profundidad y un
-// corte oeste-este muestra cómo la placa de Nazca se hunde bajo el continente.
-// Datos: GET /api/plate (resumen) y GET /api/plate/section?band=norte|centro|sur.
+// Modo Placa 3D: el mapa colorea los sismos por profundidad, la vista 3D los muestra bajo
+// tierra (js/plate3d.js) y un corte oeste-este muestra cómo la placa de Nazca se hunde
+// bajo el continente.
+// Datos: GET /api/plate (resumen), /api/plate/points (vista 3D) y /api/plate/section?band=.
 
 import { fmt, getJSON } from '../api.js';
 import { DEPTH_STOPS } from '../map.js';
+import { createPlate3DLayer } from '../plate3d.js';
 
 const $ = (id) => document.getElementById(id);
 const LAYERS = ['plate-events', 'plate-band-fill', 'plate-band-line'];
@@ -16,13 +18,28 @@ let map = null;
 let band = 'norte';
 let section = null; // datos del corte abierto
 let points = []; // [{ px, py, i }] en coordenadas del canvas, para el tooltip
-let pitched = false;
+let view3d = false;
+let layer3d = null; // capa WebGL de la vista 3D (solo mientras está activa)
+let points3d = null; // columnas de /api/plate/points (se piden una vez)
+let labels3d = null; // etiquetas de profundidad de la cortina
+const DEFAULT_MAX_PITCH = 60;
+const REGION_LINE = 'rgba(255,255,255,0.18)'; // como en map.js; en 3D se aclara para ver la superficie
+// Cámara de la vista 3D: mira hacia el norte casi desde el horizonte, la costa a la izquierda.
+// El margen deja la vista entre el título, el panel de la derecha y el del corte.
+const CAMERA_3D = {
+  center: [-69.3, -31], zoom: 4.5, pitch: 78, bearing: -12,
+  padding: { top: 150, bottom: 160, left: 300, right: 340 },
+};
+const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
 
 export function setupPlaca(m) {
   map = m;
   $('p-depth-ramp').innerHTML = DEPTH_STOPS.map(([, color]) => `<div class="flex-1" style="background:${color}"></div>`).join('');
   document.querySelectorAll('#p-bands [data-band]').forEach((b) => b.addEventListener('click', () => openBand(b.dataset.band)));
-  $('p-pitch').addEventListener('click', (ev) => { ev.preventDefault(); setPitch(!pitched); });
+  $('p-3d').addEventListener('click', (ev) => { ev.preventDefault(); set3D(!view3d); });
+  labels3d = document.createElement('div');
+  labels3d.className = 'plate3d-labels';
+  map.getContainer().appendChild(labels3d);
   const canvas = $('p-chart');
   canvas.addEventListener('mousemove', hover);
   canvas.addEventListener('mouseleave', () => $('p-tip').classList.add('hidden'));
@@ -43,10 +60,10 @@ export async function enterPlaca() {
 }
 
 export function exitPlaca() {
+  if (view3d) set3D(false, { fit: false }); // antes de ocultar las capas: set3D vuelve a mostrar plate-events
   LAYERS.forEach((l) => map.setLayoutProperty(l, 'visibility', 'none'));
   ['events', 'events-halo'].forEach((l) => map.setLayoutProperty(l, 'visibility', 'visible'));
   $('p-tip').classList.add('hidden');
-  if (pitched) setPitch(false);
 }
 
 // El mapa muestra de 17° a 45° S (el recorte del diseño) sobre el panel del corte.
@@ -54,15 +71,39 @@ function fitPlate() {
   const panel = $('p-section').getBoundingClientRect();
   const bottom = Math.max(140, window.innerHeight - panel.top + 16);
   map.fitBounds([[-76.5, -45], [-63.5, -17]], {
-    padding: { top: 96, bottom, left: 380, right: 380 }, pitch: pitched ? 50 : 0, bearing: 0, duration: 800,
+    padding: { top: 96, bottom, left: 380, right: 380 }, pitch: 0, bearing: 0, duration: 800,
   });
 }
 
-function setPitch(on) {
-  pitched = on;
-  $('p-pitch').classList.toggle('on', on);
-  $('p-pitch').setAttribute('aria-pressed', String(on));
-  map.easeTo({ pitch: on ? 50 : 0, duration: 800 });
+// Vista 3D: la cámara se inclina casi hasta el horizonte (MapLibre permite hasta 85°) y
+// mira hacia el norte, con la placa bajando hacia la derecha (el este).
+async function set3D(on, { fit = true } = {}) {
+  view3d = on;
+  $('p-3d').classList.toggle('on', on);
+  $('p-3d').setAttribute('aria-pressed', String(on));
+  $('p-3d-hint').classList.toggle('hidden', !on);
+  // En 3D el gráfico del corte se pliega (la cortina lo reemplaza) y la vista usa la pantalla.
+  $('p-chart-wrap').classList.toggle('hidden', on);
+  if (!on && section) drawChart();
+  if (on) {
+    points3d ??= await getJSON('/api/plate/points');
+    if (!view3d || layer3d) return; // se apagó mientras cargaba, o ya está
+    layer3d = createPlate3DLayer(points3d, labels3d);
+    map.addLayer(layer3d);
+    if (section) layer3d.setBand(section.south, section.north);
+    map.setLayoutProperty('plate-events', 'visibility', 'none');
+    map.setPaintProperty('regiones-line', 'line-color', 'rgba(255,255,255,0.4)');
+    map.setMaxPitch(85);
+    map.easeTo({ ...CAMERA_3D, duration: 1400 });
+    return;
+  }
+  if (layer3d) map.removeLayer('plate-3d');
+  layer3d = null;
+  map.setPaintProperty('regiones-line', 'line-color', REGION_LINE);
+  if (document.body.dataset.mode === 'placa3d') map.setLayoutProperty('plate-events', 'visibility', 'visible');
+  map.once('moveend', () => { if (!view3d) map.setMaxPitch(DEFAULT_MAX_PITCH); });
+  // El margen de la cámara 3D no debe quedar en los otros modos.
+  if (fit) { map.setPadding(NO_PADDING); fitPlate(); } else map.easeTo({ pitch: 0, bearing: 0, padding: NO_PADDING, duration: 600 });
 }
 
 function renderBands() {
@@ -78,6 +119,7 @@ async function openBand(name) {
   section = await getJSON(`/api/plate/section?band=${name}`);
   if (band !== name) return; // llegó tarde: ya se eligió otra franja
   const s = section;
+  layer3d?.setBand(s.south, s.north);
   map.getSource('plate-band').setData({
     type: 'Feature', properties: {},
     geometry: { type: 'Polygon', coordinates: [[[-76.5, s.south], [-63.5, s.south], [-63.5, s.north], [-76.5, s.north], [-76.5, s.south]]] },
