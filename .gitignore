@@ -28,6 +28,7 @@ scripts/*
 !scripts/render_ui_modes.py
 !scripts/plot_declustering.py
 !scripts/knox_test.py
+!scripts/build_informe.py
 
 # Respaldos de QGIS y carpetas temporales de herramientas.
 *.qgs~
