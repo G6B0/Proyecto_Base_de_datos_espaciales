@@ -45,7 +45,7 @@ Los requerimientos se definieron en el Hito 1 y se ajustaron con los datos reale
 | RF8 | Consultar y visualizar los datos y los resultados. | Cumplido: 26 consultas SQL, proyecto QGIS e interfaz web con cinco modos. |
 | RNF1 | Reproducible: cualquier integrante reconstruye la base desde cero con los scripts del repositorio. | Cumplido: todo el código versionado en GitHub. |
 | RNF2 | Trazable: cada carga y cada ejecución de un algoritmo queda registrada con sus parámetros. | Cumplido: `ingestion_run` (31 cargas) y `declustering_run`. |
-| RNF3 | Rendimiento interactivo: consultas en menos de 1 segundo. | Cumplido: las 26 consultas suman 1,7 s (la más lenta, 0,27 s); la interfaz responde en menos de 0,4 s. |
+| RNF3 | Rendimiento interactivo: consultas en menos de 1 segundo. | Cumplido: las 26 consultas suman 1,7 s (la más lenta, 0,27 s); cada petición de la interfaz, en menos de 0,6 s (sección 6.4). |
 | RNF4 | Integridad: restricciones que impidan datos incoherentes. | Cumplido: llaves, CHECK, UNIQUE y validaciones de geometría (sección 2.6). |
 | RNF5 | Funcionar sin internet durante la presentación. | Cumplido: base, API, mapa base, tipografías e íconos locales. |
 | RNF6 | No exponer credenciales. | Cumplido: la contraseña vive en un archivo `.env` fuera del control de versiones; el proyecto QGIS no la guarda. |
@@ -462,15 +462,19 @@ Para la presentación el servidor se levanta con `app/run.ps1`, que crea el ento
 
 ![Modo Replay detenido en junio de 1960, tras el terremoto de Valdivia](../img/interfaz/03_replay.jpg)
 
-**Placa 3D** (figura 11). Los sismos desde 1960 coloreados por profundidad muestran cómo la placa de Nazca se hunde hacia el este. El panel inferior es un corte oeste–este en tres franjas (norte, centro y sur), con la distancia a la costa medida sobre el elipsoide y la costa y la frontera obtenidas al cruzar una línea con las regiones de la DPA. En la franja norte (20–24° S), el 10 % más profundo de los sismos está bajo los 105 km cerca de la costa y bajo los 240 km a 200–300 km tierra adentro. Es una versión reducida del diseño: la vista tridimensional bajo tierra habría necesitado otra librería (deck.gl) y quedó fuera por tiempo.
+**Placa 3D** (figuras 11 y 12). Los sismos desde 1960 coloreados por profundidad muestran cómo la placa de Nazca se hunde hacia el este. El panel inferior es un corte oeste–este en tres franjas (norte, centro y sur), con la distancia a la costa medida sobre el elipsoide y la costa y la frontera obtenidas al cruzar una línea con las regiones de la DPA. En la franja norte (20–24° S), el 10 % más profundo de los sismos está bajo los 105 km cerca de la costa y bajo los 240 km a 200–300 km tierra adentro.
 
 ![Modo Placa 3D: sismos por profundidad y corte oeste–este entre 20° y 24° S](../img/interfaz/04_placa.jpg)
 
-**Anatomía** (figura 12). Para cualquier sismo que pertenezca a una secuencia: sus réplicas, que se pueden reproducir en el tiempo en escala logarítmica, la ventana de Gardner-Knopoff, la elipse de las réplicas, la comparación con ST-DBSCAN y la curva de Omori con su ajuste. Explica también casos particulares, como la réplica Mw 7,4 frente a Lebu, que quedó como secuencia aparte porque está a 282 km del epicentro del Maule.
+La vista "bajo tierra" (figura 12) dibuja los 56.672 sismos a su profundidad bajo el mapa, con la cámara inclinada a 78°, y se puede girar. MapLibre no dibuja puntos bajo la superficie, así que se escribió una capa WebGL propia dentro del mismo mapa (una capa `custom` de MapLibre), en vez de agregar otra librería: cada sismo se convierte a coordenadas del mapa con su profundidad como altura negativa, exagerada tres veces para que la placa se distinga a la escala de todo Chile. Los sismos se ven a través del mapa, los de la franja del corte se resaltan y una cortina vertical con líneas cada 100 km marca su latitud. La API entrega los sismos en columnas (1,4 MB) y la vista gira a más de 60 cuadros por segundo.
+
+![Vista bajo tierra del modo Placa 3D: la placa entra por la costa y baja hacia el este; la cortina marca la franja norte](../img/interfaz/04b_placa3d.jpg)
+
+**Anatomía** (figura 13). Para cualquier sismo que pertenezca a una secuencia: sus réplicas, que se pueden reproducir en el tiempo en escala logarítmica, la ventana de Gardner-Knopoff, la elipse de las réplicas, la comparación con ST-DBSCAN y la curva de Omori con su ajuste. Explica también casos particulares, como la réplica Mw 7,4 frente a Lebu, que quedó como secuencia aparte porque está a 282 km del epicentro del Maule.
 
 ![Modo Anatomía: secuencia del Maule 2010](../img/interfaz/05_anatomia.jpg)
 
-**Mi comuna** (figura 13). Un buscador de las 345 comunas lleva a la ficha de cada una, que sale de las consultas 3, 14 y 15 parametrizadas. Muestra el contorno de la comuna, su ciudad, sus sismos coloreados por profundidad, los Mw ≥ 5, el mayor sismo, cuántos epicentros cayeron bajo la ciudad, la actividad de los últimos tres meses, las décadas y la clase Gi\* de sus hexágonos. En Calama: 215 sismos Mw ≥ 5 con epicentro en la comuna, a 112 km de profundidad media, y solo uno bajo la ciudad.
+**Mi comuna** (figura 14). Un buscador de las 345 comunas lleva a la ficha de cada una, que sale de las consultas 3, 14 y 15 parametrizadas. Muestra el contorno de la comuna, su ciudad, sus sismos coloreados por profundidad, los Mw ≥ 5, el mayor sismo, cuántos epicentros cayeron bajo la ciudad, la actividad de los últimos tres meses, las décadas y la clase Gi\* de sus hexágonos. En Calama: 215 sismos Mw ≥ 5 con epicentro en la comuna, a 112 km de profundidad media, y solo uno bajo la ciudad.
 
 ![Modo Mi comuna: Calama](../img/interfaz/06_micomuna.jpg)
 
@@ -491,6 +495,7 @@ Tiempos medidos con el servidor recién iniciado, sin caché:
 | Ficha de Calama (Mi comuna) | 0,19 s | 0,6 MB |
 | Todos los sismos desde 1906 (Replay) | 0,35 s | 2,1 MB |
 | Corte de la placa, franja norte | 0,22 s | 0,4 MB |
+| Sismos de la vista bajo tierra (Placa 3D) | 0,51 s | 1,4 MB |
 
 Varias respuestas empezaron siendo lentas y se corrigieron en la base. El histograma por año tardaba entre 1,5 y 2,8 s porque cruzaba cada año con todos los sismos; agregando primero por año y uniendo después con la serie de años bajó a 0,24 s (0,10 s con la base en memoria). La ficha de Natales tardaba 7 s porque simplificaba el polígono dentro de la condición del cruce, lo que repetía la simplificación para cada sismo candidato.
 
@@ -512,7 +517,7 @@ La tercera es que **la geografía real obliga a adaptar las operaciones espacial
 
 Con la sismicidad de fondo a la vista, el resultado más claro del análisis es que la placa está activa todo el tiempo en dos lugares que no coinciden con los grandes terremotos recientes: la precordillera del norte y la subducción plana bajo San Juan y Coquimbo.
 
-**Limitaciones y trabajo futuro.** La población expuesta a cada nivel de intensidad depende de cargar los contornos ShakeMap. La vista tridimensional de la placa quedó en una versión reducida. Además, el sistema podría actualizarse de forma automática con una tarea programada, registrar también las cargas fallidas, y comparar Gardner-Knopoff con otros métodos de réplicas, como el de Reasenberg.
+**Limitaciones y trabajo futuro.** La población expuesta a cada nivel de intensidad depende de cargar los contornos ShakeMap. Además, el sistema podría actualizarse de forma automática con una tarea programada, registrar también las cargas fallidas, y comparar Gardner-Knopoff con otros métodos de réplicas, como el de Reasenberg.
 
 > PENDIENTE (Ignacio): agregar a las conclusiones el resultado de la población expuesta.
 
