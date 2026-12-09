@@ -40,12 +40,12 @@ Los requerimientos se definieron en el Hito 1 y se ajustaron con los datos reale
 | RF3 | Expresar las magnitudes en una escala comparable. | Cumplido: Mw homogéneo en 46.733 de los 61.133 sismos (76 %). |
 | RF4 | Contar cada sismo una sola vez aunque lo publiquen las dos fuentes. | Cumplido: 29.219 pares; 61.133 sismos únicos. |
 | RF5 | Identificar réplicas y secuencias con más de un método y poder compararlos. | Cumplido: 4 ejecuciones (3 de Gardner-Knopoff y 1 de ST-DBSCAN). |
-| RF6 | Relacionar los sismos con la población: ciudades, manzanas e intensidad del movimiento. | Cumplido en población (zonas urbanas y manzanas). Intensidad: resumen USGS cargado; contornos ShakeMap pendientes (sección 3.6). |
+| RF6 | Relacionar los sismos con la población: ciudades, manzanas e intensidad del movimiento. | Cumplido: zonas urbanas, manzanas y franjas de intensidad ShakeMap de 1.165 sismos, con la población expuesta a cada nivel (secciones 3.6 y 5.4). |
 | RF7 | Realizar análisis espaciales: agrupamiento en espacio y tiempo, forma de las secuencias y zonas calientes. | Cumplido: Knox, elipses, Omori y Gi\*. |
 | RF8 | Consultar y visualizar los datos y los resultados. | Cumplido: 26 consultas SQL, proyecto QGIS e interfaz web con cinco modos. |
 | RNF1 | Reproducible: cualquier integrante reconstruye la base desde cero con los scripts del repositorio. | Cumplido: todo el código versionado en GitHub. |
 | RNF2 | Trazable: cada carga y cada ejecución de un algoritmo queda registrada con sus parámetros. | Cumplido: `ingestion_run` (31 cargas) y `declustering_run`. |
-| RNF3 | Rendimiento interactivo: consultas en menos de 1 segundo. | Cumplido: las 26 consultas suman 1,7 s (la más lenta, 0,27 s); cada petición de la interfaz, en menos de 0,6 s (sección 6.4). |
+| RNF3 | Rendimiento interactivo: consultas en menos de 1 segundo. | Cumplido en la interfaz: cada petición, en menos de 0,7 s (sección 6.4). De las 29 consultas de `db/queries.sql`, 28 tardan menos de 0,25 s; la 23 tarda 6,2 s porque cruza en el momento las franjas de todos los terremotos con las 216.341 manzanas, y la interfaz no la usa. |
 | RNF4 | Integridad: restricciones que impidan datos incoherentes. | Cumplido: llaves, CHECK, UNIQUE y validaciones de geometría (sección 2.6). |
 | RNF5 | Funcionar sin internet durante la presentación. | Cumplido: base, API, mapa base, tipografías e íconos locales. |
 | RNF6 | No exponer credenciales. | Cumplido: la contraseña vive en un archivo `.env` fuera del control de versiones; el proyecto QGIS no la guarda. |
@@ -120,8 +120,8 @@ Todas las tablas del Hito 2 están ahora llenas. La tabla indica las filas al 8 
 | `declustering_run` | — | 4 | Cada ejecución de un método de réplicas, con sus parámetros en JSON. |
 | `seismic_sequence` | Polygon | 12.735 | Secuencias de todas las ejecuciones: principal, precursores, réplicas, duración y zona. |
 | `event_sequence_role` | — | 157.600 | Rol de cada sismo en cada ejecución: principal, precursor, réplica o independiente. |
-| `shakemap_contour` | MultiPolygon | ‹N_FRANJAS› | Franjas de intensidad ShakeMap: una por sismo y nivel MMI entero (sección 3.6). |
-| `event_intensity_exposure` | — | ‹N_EXPO› | Para cada sismo con ShakeMap y nivel MMI desde IV: personas, mayores de 60, viviendas de adobe y comunas con esa intensidad o más. |
+| `shakemap_contour` | MultiPolygon | 4.278 | Franjas de intensidad ShakeMap: una por sismo y nivel MMI entero (sección 3.6). |
+| `event_intensity_exposure` | — | 2.460 | Para cada sismo con ShakeMap y nivel MMI desde IV: personas, mayores de 60, viviendas de adobe y comunas con esa intensidad o más. |
 | `hex_cell` | Polygon | 1.998 | Grilla de hexágonos de 25 km de lado a 200 km o menos del territorio. |
 | `hotspot_gi` | — | 3.996 | Gi\* de cada hexágono en cada catálogo (completo y sin réplicas): conteo, z, p y clase. |
 
@@ -166,7 +166,7 @@ Todos los datos provienen de fuentes oficiales. La tabla resume lo cargado al ci
 | Sismos diarios | CSN, páginas HTML por día | 24-06-2025 a 11-11-2026 | 4326 | 14.654 |
 | Catálogo de sismos | USGS ComCat, API GeoJSON | 1904 a 22-11-2026; M ≥ 4 más una muestra reciente M ≥ 2,5 | 4326 | 31.007 |
 | Intensidad y alerta | USGS ComCat (mmi, cdi, alert) | Mismos sismos | — | 5.321 |
-| Contornos de intensidad | USGS ShakeMap | 1.165 sismos con ShakeMap | 4326 | Pendiente (sección 3.6) |
+| Contornos de intensidad | USGS ShakeMap | 1.165 sismos con ShakeMap | 4326 | 4.278 franjas |
 | Regiones, provincias y comunas | DPA 2023 (SUBDERE / IDE Chile), shapefile | 03-08-2023 | 5360 | 417 |
 | Zonas urbanas | Censo 2024 (INE), GeoParquet | 16-12-2025 | 4674 | 592 |
 | Manzanas con población | Censo 2024 (INE), GeoParquet | 16-12-2025 | 4674 | 216.341 |
@@ -219,7 +219,7 @@ En el Hito 2, USGS era una muestra de 189 sismos. El descargador se extendió pa
 
 El ShakeMap de USGS estima la intensidad MMI en una grilla regular a partir de las estaciones, los reportes de la gente y modelos de atenuación (Wald et al., 1999; Worden et al., 2020). Ignacio Barría planificó esta parte; se completó al cierre del proyecto.
 
-**Descarga.** `scripts/download_usgs_shakemaps.py` pide a la API de USGS los sismos con ShakeMap en el rectángulo de Chile (1.165) y, de cada uno, el ShakeMap preferido. Su `shape.zip` trae también PGA, PGV y aceleraciones espectrales (el del Maule pesa 21,5 MB), y solo se necesita la capa de intensidad (`mi.shp`). Como el servidor acepta pedidos parciales (HTTP Range), el script lee el índice del zip y baja solo los archivos `mi.*`: en el Maule, 4,5 MB en vez de 21,5 (‹MB_DESCARGA› en total). Guarda la versión de cada ShakeMap y un archivo de control con el tamaño y la fecha, y no repite lo ya descargado.
+**Descarga.** `scripts/download_usgs_shakemaps.py` pide a la API de USGS los sismos con ShakeMap en el rectángulo de Chile (1.165) y, de cada uno, el ShakeMap preferido. Su `shape.zip` trae también PGA, PGV y aceleraciones espectrales (el del Maule pesa 21,5 MB), y solo se necesita la capa de intensidad (`mi.shp`). Como el servidor acepta pedidos parciales (HTTP Range), el script lee el índice del zip y baja solo los archivos `mi.*`: en el Maule, 4,5 MB en vez de 21,5 (2,2 GB en total para los 1.165 sismos). Guarda la versión de cada ShakeMap y un archivo de control con el tamaño y la fecha, y no repite lo ya descargado.
 
 **Carga.** `scripts/load_shakemaps_postgis.ps1` une todas las capas en una sola con un VRT de GDAL (con el id del sismo como columna), la importa con `ogr2ogr` a un esquema temporal y ejecuta `db/load_shakemaps.sql`, que la pasa al modelo en una transacción registrada en `ingestion_run`. El sismo se busca por su id de USGS en `earthquake_event`.
 
@@ -227,7 +227,7 @@ El ShakeMap de USGS estima la intensidad MMI en una grilla regular a partir de l
 
 **Población expuesta.** Para cada sismo y nivel desde IV, `event_intensity_exposure` guarda las personas, los mayores de 60, las viviendas de adobe y las comunas de las manzanas cuyo punto interior cae en una franja de ese nivel o mayor. Las franjas se dividen con `ST_Subdivide` para que el cruce `ST_Covers` use el índice GiST de los puntos de las manzanas.
 
-**Resultado.** ‹N_FRANJAS› franjas de 1.165 sismos, sin geometrías inválidas, y todos encontraron su registro de USGS. La carga completa, con la población expuesta, tarda ‹T_CARGA›. Control: para el Maule 2010, la población con MMI ≥ VI calculada en SQL (12.782.981 personas) difiere en 0,24 % de un cálculo independiente en Python (12.813.134), que no descontaba los hoyos de los polígonos.
+**Resultado.** 4.278 franjas de 1.165 sismos, sin geometrías inválidas, y todos encontraron su registro de USGS. Los 55 ShakeMap más antiguos (ids `usb…` y `usc…`, entre ellos Iquique 2014) llaman `VALUE` a la intensidad en vez de `PARAMVALUE`; el script lo detecta en el `.dbf` y lo renombra en el VRT, porque la primera carga los había dejado fuera sin error. La carga completa, con la población expuesta, tarda unos 22 minutos (1.313 s): 16 en unir las franjas de 0,2 en niveles enteros, 2 en la importación y 2 en el cruce con las manzanas. Control: para el Maule 2010, la población con MMI ≥ VI calculada en SQL (12.782.981 personas) difiere en 0,24 % de un cálculo independiente en Python (12.813.134), que no descontaba los hoyos de los polígonos.
 
 ## 3.7 Calidad y limitaciones de los datos
 
@@ -325,7 +325,7 @@ Los resultados quedan en `hotspot_gi`, uno por hexágono y catálogo. Se analiza
 
 ## 4.7 Consultas
 
-`db/queries.sql` reúne 29 consultas que se ejecutan en ‹T_CONSULTAS› segundos en total. Las 15 del Hito 2 se mantienen, ahora contando sobre el catálogo sin duplicados (por ejemplo, la comuna de Calama pasó de 586 a 564 sismos en los últimos tres meses, porque el mayor de ellos estaba dos veces). Las nuevas son:
+`db/queries.sql` reúne 29 consultas que se ejecutan en 7,8 segundos en total, 6,2 de ellos en la consulta 23. Las 15 del Hito 2 se mantienen, ahora contando sobre el catálogo sin duplicados (por ejemplo, la comuna de Calama pasó de 586 a 564 sismos en los últimos tres meses, porque el mayor de ellos estaba dos veces). Las nuevas son:
 
 | # | Pregunta | Técnica | Resultado destacado |
 |---|---|---|---|
@@ -336,7 +336,7 @@ Los resultados quedan en `hotspot_gi`, uno por hexágono y catálogo. Se analiza
 | 20 | Población con MMI ≥ VI en los terremotos Mw ≥ 7, frente a la que vive a 100 km | `event_intensity_exposure` | Maule 2010: 12,8 millones, 9,5 veces la población a 100 km. |
 | 21 | Zonas calientes por catálogo y nivel de confianza | `hotspot_gi` | Sin réplicas: 363 hexágonos calientes al 95 %, 143 con Bonferroni. |
 | 22 | Las zonas calientes más fuertes sin réplicas | `ST_ClosestPoint` + geography | Subducción plana bajo San Juan (z hasta 10,0) y precordillera de Tarapacá y Antofagasta (z hasta 9,3). |
-| 23 | Comunas sacudidas con MMI ≥ VI en al menos la mitad de su población | `ST_Covers` sobre `ST_Subdivide` | ‹Q23_RESUMEN› |
+| 23 | Comunas sacudidas con MMI ≥ VI en al menos la mitad de su población | `ST_Covers` sobre `ST_Subdivide` | Cañete (18 terremotos), Lumaco (17), La Ligua, Purén, Papudo y Contulmo (16). |
 | 24 | Intensidad máxima según magnitud y profundidad | `event_impact_summary` | A Mw 6,0–6,5: MMI 5,8 en sismos superficiales y 4,8 en los profundos. |
 | 25 | Resumen de cada ejecución de réplicas | `event_sequence_role` | Tabla de la sección 4.5. |
 | 26 | Los grandes terremotos según cada método | `seismic_sequence` | Maule: 942 réplicas con Gardner-Knopoff y 1.975 con ST-DBSCAN. |
@@ -462,7 +462,7 @@ La pregunta es cuántas personas viven donde la sacudida fue fuerte: MMI VI, cua
 1. **La distancia al epicentro no mide la sacudida.** El Maule 2010 expuso a MMI ≥ VI a 12,8 millones de personas (79 % de la población en manzanas), 9,5 veces las que viven a 100 km del epicentro. La ruptura tuvo unos 500 km (sección 5.2) y la sacudida llegó fuerte a Santiago y Valparaíso, a más de 300 km (figura 10): las comunas más expuestas son Puente Alto, Maipú y Santiago.
 2. **La exposición depende de dónde está la población, no solo de la magnitud.** El terremoto más grande registrado, Valdivia 1960 (Mw 9,5), expone hoy a 3,4 millones, menos que Valparaíso 1985 (Mw 8,0, 10,2 millones), porque la zona central concentra la población. Por la misma razón, cinco de los seis primeros de la tabla son terremotos de la zona central.
 3. **Lo contrario también pasa.** En algunos sismos Mw 7 a 7,5 cercanos a Santiago, como el de 1931 frente a Navidad, viven más personas a 100 km (6,1 millones) que con MMI ≥ VI (4,3 millones): no todos los que viven cerca sintieron una sacudida fuerte.
-4. **Las comunas que más se repiten** con MMI ≥ VI en al menos la mitad de su población (consulta 23) son ‹Q23_LECTURA›
+4. **Las comunas que más se repiten** con MMI ≥ VI en al menos la mitad de su población (consulta 23) son comunas pequeñas de dos zonas: Arauco y Malleco (Cañete, 18 terremotos; Lumaco, 17; Purén y Contulmo, 16) y la costa norte de Valparaíso (La Ligua y Papudo, 16; Quintero y Zapallar, 15). Parte de Cañete quedó con MMI ≥ VI en siete sismos de la secuencia de 1960, en el Maule 2010 y cinco de sus réplicas, y en el de 2011; parte de La Ligua, en los de 1906, 1943, 1965, 1971, 1985, 2010, 2015 y 2017. En una ciudad grande es más difícil que la mitad de la población quede con MMI ≥ VI en el mismo sismo.
 
 Como la población es la del Censo 2024, la tabla describe a quiénes viven hoy donde ese terremoto sacudió fuerte, no a la población de cada año; y los ShakeMap anteriores a ~1970 son reconstrucciones (sección 3.7). Es una medida de exposición, no de daño.
 
@@ -567,7 +567,7 @@ El proyecto QGIS del Hito 2 (`qgis/sismos_chile_v2.qgs`) sigue siendo la herrami
 
 # 7 Conclusiones
 
-El sistema cumple los objetivos del proyecto. La base contiene 90.352 registros de sismos del CSN y de USGS, que corresponden a 61.133 sismos distintos, junto con la división político-administrativa completa y las 216.341 manzanas del Censo 2024, y las franjas de intensidad de 1.165 ShakeMap de USGS, bajo un modelo lógico de 24 tablas y 6 vistas con sus restricciones e índices. Las 29 consultas responden en ‹T_CONSULTAS› segundos en total, y una aplicación web local permite explorar todo en vivo.
+El sistema cumple los objetivos del proyecto. La base contiene 90.352 registros de sismos del CSN y de USGS, que corresponden a 61.133 sismos distintos, junto con la división político-administrativa completa y las 216.341 manzanas del Censo 2024, y las franjas de intensidad de 1.165 ShakeMap de USGS, bajo un modelo lógico de 24 tablas y 6 vistas con sus restricciones e índices. Las 29 consultas responden en 7,8 segundos en total (28 de ellas en menos de 0,25 s), y una aplicación web local permite explorar todo en vivo.
 
 La primera lección es que **los datos de varias fuentes hay que reconciliarlos antes de analizarlos.** Sin el emparejamiento, casi la mitad de los sismos (29.219 de 61.133) se contaba dos veces; sin la magnitud homogénea, un cambio de producto del CSN parecía una caída del 28 % en la actividad. Guardar las fórmulas y los pares como datos, y no borrar ningún registro, permitió corregir sin perder trazabilidad.
 
