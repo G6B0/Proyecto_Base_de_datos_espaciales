@@ -1,4 +1,4 @@
-"""Modo Placa 3D (versión reducida): profundidad de los sismos y cortes oeste-este.
+"""Modo Placa 3D: profundidad de los sismos, vista bajo tierra y cortes oeste-este.
 
 Mismo recorte que el diseño (scripts/render_ui_modes.py, render_plate): sismos con
 profundidad desde 1960, entre 17° y 45° S y entre 76,5° y 63,5° O.
@@ -45,6 +45,37 @@ def _summary():
         FROM seismic.v_event_location_unique AS e
         WHERE {BOX} AND ST_Y(e.geom) BETWEEN -45 AND -17
     """)
+
+
+@router.get("/api/plate/points")
+def plate_points():
+    return _points()
+
+
+@lru_cache(maxsize=1)
+def _points():
+    """Todos los sismos del recorte en columnas, para la vista 3D bajo tierra.
+
+    Ordenados del más profundo al más superficial: la vista los dibuja en ese orden,
+    así los cercanos a la superficie (más cerca de la cámara) quedan encima.
+    """
+    row = fetch_one(f"""
+        WITH ev AS (
+            SELECT ST_X(e.geom) AS lon, ST_Y(e.geom) AS lat, e.depth_km::float AS depth,
+                   e.mw_homogenized::float AS mw
+            FROM seismic.v_event_location_unique AS e
+            WHERE {BOX} AND ST_Y(e.geom) BETWEEN -45 AND -17
+        )
+        SELECT json_build_object(
+            'count', count(*),
+            'lon', json_agg(round(lon::numeric, 3) ORDER BY depth DESC),
+            'lat', json_agg(round(lat::numeric, 3) ORDER BY depth DESC),
+            'depth', json_agg(round(depth::numeric, 1) ORDER BY depth DESC),
+            'mw', json_agg(round(mw::numeric, 1) ORDER BY depth DESC)
+        ) AS data
+        FROM ev
+    """)
+    return row["data"]
 
 
 @router.get("/api/plate/section")
