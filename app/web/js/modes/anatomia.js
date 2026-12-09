@@ -29,7 +29,7 @@ let data = null;            // respuesta de la API para la secuencia abierta
 let slider = null;
 let u = 1000;               // posición del deslizador (0..1000, tiempo logarítmico)
 let playing = null;         // id de requestAnimationFrame
-let intensity = undefined;  // módulo de Ignacio (app/web/js/intensity.js), si existe
+let intensity = undefined;  // módulo de intensidad (app/web/js/intensity.js), si existe
 let requestId = 0;
 
 // --- Tiempo -----------------------------------------------------------------
@@ -212,7 +212,7 @@ async function renderImpact() {
   }
   $('a-cdi').textContent = impact.max_cdi ? fmt.one(impact.max_cdi) : '—';
 
-  // Módulo de intensidad de Ignacio (pasos 6 y 7 del plan). Contrato:
+  // Módulo de intensidad (js/intensity.js, pasos 6 y 7 del plan). Contrato:
   //   export function showIntensity(map, eventId, container) -> Promise<boolean>
   //   export function clearIntensity(map)
   if (intensity === undefined) {
@@ -222,7 +222,7 @@ async function renderImpact() {
   const shown = intensity ? await intensity.showIntensity(map, mainshock.id, $('a-intensity')).catch(() => false) : false;
   if (!shown) {
     $('a-intensity-status').textContent = impact.has_shakemap
-      ? 'El USGS publicó un ShakeMap para este sismo. Los contornos de intensidad y la población expuesta llegan con el módulo de intensidad (pasos 6 y 7).'
+      ? 'El USGS publicó un ShakeMap para este sismo, pero sus contornos no están cargados en la base (scripts/load_shakemaps_postgis.ps1).'
       : 'El USGS no publicó un ShakeMap para este sismo.';
   }
 }

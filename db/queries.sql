@@ -504,6 +504,35 @@ JOIN seismic.declustering_run AS run USING (declustering_run_id)
 GROUP BY run.declustering_run_id, run.method, run.source_code, run.parameters
 ORDER BY run.declustering_run_id;
 
+-- 20. Poblacion expuesta a intensidad MMI >= VI en los terremotos Mw >= 7 con
+-- ShakeMap, comparada con la poblacion que vive cerca del epicentro (anillos de
+-- 25 y 100 km del Hito 2). Manzanas del Censo 2024 por su punto interior
+-- (seismic.event_intensity_exposure, db/load_shakemaps.sql). La pregunta de la
+-- materia: muchos sismos no es lo mismo que mucha poblacion en riesgo; y la
+-- distancia al epicentro no basta para medir cuanto se sintio.
+SELECT
+    e.occurred_at::date AS fecha,
+    round(e.mw_homogenized, 1) AS mw,
+    round(e.depth_km) AS prof_km,
+    city.name AS ciudad_mas_cercana,
+    x6.population AS poblacion_mmi_6,
+    x7.population AS poblacion_mmi_7,
+    x8.population AS poblacion_mmi_8,
+    x6.communes AS comunas_mmi_6,
+    ring.population_25km AS poblacion_25km,
+    ring.population_100km AS poblacion_100km,
+    round(x6.population::numeric / nullif(ring.population_100km, 0), 1) AS veces_anillo_100km
+FROM seismic.earthquake_event AS e
+JOIN seismic.event_intensity_exposure AS x6 ON x6.earthquake_event_id = e.earthquake_event_id AND x6.mmi = 6
+LEFT JOIN seismic.event_intensity_exposure AS x7 ON x7.earthquake_event_id = e.earthquake_event_id AND x7.mmi = 7
+LEFT JOIN seismic.event_intensity_exposure AS x8 ON x8.earthquake_event_id = e.earthquake_event_id AND x8.mmi = 8
+LEFT JOIN seismic.event_population_exposure AS ring ON ring.earthquake_event_id = e.earthquake_event_id
+LEFT JOIN seismic.event_urban_area AS near ON near.earthquake_event_id = e.earthquake_event_id AND near.distance_rank = 1
+LEFT JOIN seismic.urban_area AS city ON city.urban_area_id = near.urban_area_id
+WHERE e.mw_homogenized >= 7
+ORDER BY x6.population DESC
+LIMIT 15;
+
 -- 21. Zonas calientes Gi* (db/hotspots_gi.sql): hexagonos calientes por
 -- nivel de confianza y con correccion por comparaciones multiples, con y sin
 -- replicas. La desviacion estandar explica la diferencia: las replicas
@@ -557,3 +586,58 @@ CROSS JOIN LATERAL (
     LIMIT 1
 ) AS nearest
 ORDER BY top.z DESC;
+
+-- 23. Comunas mas golpeadas: cuantos terremotos con ShakeMap las sacudieron con
+-- MMI >= VI en al menos la mitad de su poblacion, y el mas reciente. Se cruza
+-- cada manzana con las franjas de nivel 6 o mas (ST_Covers sobre trozos de
+-- ST_Subdivide, con el indice GiST de census_block.point).
+WITH pieces AS (
+    SELECT earthquake_event_id, ST_Subdivide(geom, 128) AS geom
+    FROM seismic.shakemap_contour
+    WHERE metric = 'mmi' AND contour_value >= 6
+),
+hit AS (
+    SELECT p.earthquake_event_id, b.commune_area_id, sum(b.population) AS exposed
+    FROM (SELECT DISTINCT ON (p.earthquake_event_id, b.census_block_id)
+                 p.earthquake_event_id, b.census_block_id
+          FROM pieces AS p
+          JOIN seismic.census_block AS b ON ST_Covers(p.geom, b.point)) AS p
+    JOIN seismic.census_block AS b USING (census_block_id)
+    GROUP BY p.earthquake_event_id, b.commune_area_id
+),
+commune_pop AS (
+    SELECT commune_area_id, sum(population) AS population
+    FROM seismic.census_block
+    GROUP BY commune_area_id
+)
+SELECT
+    a.name AS comuna,
+    cp.population AS poblacion,
+    count(*) AS terremotos_mmi_6,
+    max(e.occurred_at)::date AS ultimo,
+    round(max(e.mw_homogenized), 1) AS mw_maximo
+FROM hit
+JOIN commune_pop AS cp USING (commune_area_id)
+JOIN seismic.administrative_area AS a ON a.administrative_area_id = hit.commune_area_id
+JOIN seismic.earthquake_event AS e USING (earthquake_event_id)
+WHERE hit.exposed >= 0.5 * cp.population
+GROUP BY a.name, cp.population
+ORDER BY terremotos_mmi_6 DESC, cp.population DESC
+LIMIT 15;
+
+-- 24. Intensidad maxima segun magnitud y profundidad (1.165 sismos con ShakeMap,
+-- event_impact_summary). A igual magnitud, los sismos profundos se sienten menos
+-- en superficie: la profundidad atenua la sacudida. (Analisis: Ignacio Barria.)
+SELECT
+    (floor(e.mw_homogenized * 2) / 2)::numeric(3, 1) AS mw_desde,
+    count(*) FILTER (WHERE e.depth_km < 30) AS n_superficiales,
+    round(avg(s.max_mmi) FILTER (WHERE e.depth_km < 30), 1) AS mmi_superficiales,
+    count(*) FILTER (WHERE e.depth_km >= 30 AND e.depth_km < 70) AS n_interfaz,
+    round(avg(s.max_mmi) FILTER (WHERE e.depth_km >= 30 AND e.depth_km < 70), 1) AS mmi_interfaz,
+    count(*) FILTER (WHERE e.depth_km >= 70) AS n_profundos,
+    round(avg(s.max_mmi) FILTER (WHERE e.depth_km >= 70), 1) AS mmi_profundos
+FROM seismic.event_impact_summary AS s
+JOIN seismic.earthquake_event AS e USING (earthquake_event_id)
+WHERE s.has_shakemap AND s.max_mmi IS NOT NULL AND e.mw_homogenized >= 5
+GROUP BY 1
+ORDER BY 1;

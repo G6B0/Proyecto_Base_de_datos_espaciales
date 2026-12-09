@@ -549,6 +549,10 @@ CREATE INDEX IF NOT EXISTS census_block_point_geog_gix
 CREATE INDEX IF NOT EXISTS census_block_geom_gix
     ON seismic.census_block USING gist (geom);
 
+-- Para cruzar los puntos con poligonos en grados (contornos ShakeMap, ST_Covers).
+CREATE INDEX IF NOT EXISTS census_block_point_gix
+    ON seismic.census_block USING gist (point);
+
 CREATE INDEX IF NOT EXISTS census_block_urban_area_idx
     ON seismic.census_block (urban_area_id);
 
@@ -764,6 +768,22 @@ CREATE TABLE IF NOT EXISTS seismic.shakemap_contour (
 CREATE INDEX IF NOT EXISTS shakemap_contour_geom_gix
     ON seismic.shakemap_contour USING gist (geom);
 
+-- Poblacion expuesta a cada nivel de intensidad del ShakeMap (db/load_shakemaps.sql).
+-- Una fila por sismo y nivel MMI entero: personas y viviendas de las manzanas cuyo
+-- punto interior cae en una franja de ese nivel o mayor (MMI >= mmi; acumulado).
+CREATE TABLE IF NOT EXISTS seismic.event_intensity_exposure (
+    earthquake_event_id bigint NOT NULL
+        REFERENCES seismic.earthquake_event (earthquake_event_id) ON DELETE CASCADE,
+    mmi smallint NOT NULL CHECK (mmi BETWEEN 1 AND 12),
+    shakemap_version text NOT NULL,
+    population bigint NOT NULL CHECK (population >= 0),
+    population_60_plus bigint NOT NULL CHECK (population_60_plus >= 0),
+    dwellings_adobe bigint NOT NULL CHECK (dwellings_adobe >= 0),
+    communes integer NOT NULL CHECK (communes >= 0),
+    computed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (earthquake_event_id, mmi)
+);
+
 COMMENT ON TABLE seismic.magnitude_estimate IS
     'Todas las magnitudes publicadas de cada evento (1:N): la original (reported) y la convertida por la fuente (converted). La preferida queda marcada con is_preferred.';
 COMMENT ON TABLE seismic.event_match IS
@@ -777,7 +797,9 @@ COMMENT ON TABLE seismic.event_sequence_role IS
 COMMENT ON TABLE seismic.event_impact_summary IS
     'Intensidad maxima (MMI, CDI) y alerta PAGER publicadas por USGS. Se llena en la entrega 3.';
 COMMENT ON TABLE seismic.shakemap_contour IS
-    'Contornos de intensidad ShakeMap de USGS como MultiPolygon. Se llena en la entrega 3.';
+    'Contornos de intensidad ShakeMap de USGS como MultiPolygon: una franja por nivel MMI entero (contour_value = k cubre k <= MMI < k + 1; las franjas no se traslapan). Los llena db/load_shakemaps.sql desde scripts/download_usgs_shakemaps.py.';
+COMMENT ON TABLE seismic.event_intensity_exposure IS
+    'Poblacion, mayores de 60, viviendas de adobe y comunas con MMI >= mmi segun el ShakeMap de cada sismo (manzanas del Censo 2024 por su punto interior). La llena db/load_shakemaps.sql.';
 
 -- Un registro por sismo: todos los del CSN (fuente principal) y los de USGS
 -- que no tienen par en event_match (db/match_events.sql). Sirve para contar
