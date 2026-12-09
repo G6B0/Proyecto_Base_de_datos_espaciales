@@ -79,9 +79,22 @@ $events = @(Get-ChildItem -LiteralPath $ShakemapDir -Directory | Where-Object {
 if ($events.Count -eq 0) { throw "No hay sismos en $ShakemapDir. Ejecuta primero scripts\download_usgs_shakemaps.py." }
 Write-Host "$($events.Count) sismos con mi.shp e info.json"
 
+# Nombres de los campos de un .dbf (descriptores de 32 bytes desde el byte 32).
+function Get-DbfFieldNames([string]$Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    $names = @()
+    for ($o = 32; $o + 32 -le $bytes.Length -and $bytes[$o] -ne 0x0D; $o += 32) {
+        $names += [Text.Encoding]::ASCII.GetString($bytes, $o, 11).Trim([char]0).Trim().ToUpperInvariant()
+    }
+    return $names
+}
+
 # VRT que une todas las capas mi.shp; la columna source_event_id lleva el nombre
-# de cada capa, que es el id del sismo en USGS.
+# de cada capa, que es el id del sismo en USGS. Los ShakeMap antiguos (ids
+# usb.../usc...) llaman VALUE a la intensidad en vez de PARAMVALUE (mismos
+# valores cada 0,2 de MMI): el VRT lo renombra para que la union tenga un solo campo.
 $infoRows = New-Object System.Collections.Generic.List[string]
+$legacyValue = 0
 $xml = New-Object System.Text.StringBuilder
 [void]$xml.AppendLine('<OGRVRTDataSource><OGRVRTUnionLayer name="mi">')
 [void]$xml.AppendLine('<SourceLayerFieldName>source_event_id</SourceLayerFieldName>')
@@ -91,8 +104,18 @@ foreach ($e in $events) {
     $version = ('{0} v{1}' -f $info.source, $info.version) -replace "[^A-Za-z0-9_ .\-]", ''
     $infoRows.Add("('$($e.Name)','$version')")
     $shp = [Security.SecurityElement]::Escape((Join-Path $e.FullName 'mi.shp'))
-    [void]$xml.AppendLine("<OGRVRTLayer name=`"$($e.Name)`"><SrcDataSource>$shp</SrcDataSource><SrcLayer>mi</SrcLayer></OGRVRTLayer>")
+    $fields = Get-DbfFieldNames (Join-Path $e.FullName 'mi.dbf')
+    if ($fields -contains 'PARAMVALUE') {
+        $src = '<SrcLayer>mi</SrcLayer>'
+    } elseif ($fields -contains 'VALUE') {
+        $src = '<SrcLayer>mi</SrcLayer><Field name="PARAMVALUE" src="VALUE" type="Real"/>'
+        $legacyValue++
+    } else {
+        throw "mi.dbf de $($e.Name) no tiene PARAMVALUE ni VALUE."
+    }
+    [void]$xml.AppendLine("<OGRVRTLayer name=`"$($e.Name)`"><SrcDataSource>$shp</SrcDataSource>$src</OGRVRTLayer>")
 }
+if ($legacyValue -gt 0) { Write-Host "$legacyValue capas antiguas con el campo VALUE (renombrado a PARAMVALUE)" }
 [void]$xml.AppendLine('</OGRVRTUnionLayer></OGRVRTDataSource>')
 $vrt = Join-Path ([IO.Path]::GetTempPath()) ("shakemaps_{0}.vrt" -f $PID)
 [IO.File]::WriteAllText($vrt, $xml.ToString(), (New-Object Text.UTF8Encoding $false))
