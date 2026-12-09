@@ -83,12 +83,12 @@ El modelo conceptual del Hito 1 tenía cinco entidades. Los cambios hechos al im
 | ASIGNACION_EVENTO_AREA (con ST_Covers) | `event_administrative_area` materializada, con método y distancia | El 59 % de los epicentros está en el mar: se asigna la comuna más cercana y se guarda la distancia. |
 | — | `magnitude_type`, `magnitude_conversion`, `magnitude_conversion_rule`, `magnitude_estimate` | Hacer comparables magnitudes de escalas distintas y conservar todas las publicadas. |
 | — | `urban_area`, `census_block`, `event_urban_area`, `event_population_exposure` | Relacionar los sismos con ciudades y población, no solo con comunas. |
-| — | `event_match`, `declustering_run`, `seismic_sequence`, `event_sequence_role`, `event_impact_summary`, `shakemap_contour` | Tablas de análisis: duplicados entre fuentes, réplicas e intensidad. |
+| — | `event_match`, `declustering_run`, `seismic_sequence`, `event_sequence_role`, `event_impact_summary`, `shakemap_contour`, `event_intensity_exposure` | Tablas de análisis: duplicados entre fuentes, réplicas e intensidad. |
 | — (entrega 3) | `hex_cell`, `hotspot_gi` y seis vistas | Grilla de hexágonos y resultados de Gi\*; vistas para el catálogo sin duplicados, el rol de referencia de cada sismo y la forma de las secuencias. |
 
 ## 2.3 Diagrama del modelo lógico
 
-El modelo tiene 23 tablas y 6 vistas en el esquema `seismic`. La figura 1 muestra las tablas que guardan los datos cargados y la figura 2 las tablas de análisis conectadas a `earthquake_event`. Las dos tablas de Gi\* (`hex_cell` y `hotspot_gi`), agregadas en esta entrega, no se relacionan con los sismos mediante llaves sino mediante una operación espacial (qué sismos caen en cada hexágono), y por eso no aparecen en el diagrama; se describen en la sección 2.4. El diagrama editable está en `docs/modelo_logico.drawio` y la lista completa de columnas en `db/schema.sql`.
+El modelo tiene 24 tablas y 6 vistas en el esquema `seismic`. La figura 1 muestra las tablas que guardan los datos cargados y la figura 2 las tablas de análisis conectadas a `earthquake_event`. Las dos tablas de Gi\* (`hex_cell` y `hotspot_gi`), agregadas en esta entrega, no se relacionan con los sismos mediante llaves sino mediante una operación espacial (qué sismos caen en cada hexágono), y por eso no aparecen en el diagrama; se describen en la sección 2.4. Tampoco aparece `event_intensity_exposure`, agregada al final para guardar la población expuesta a cada nivel de intensidad (sección 3.6). El diagrama editable está en `docs/modelo_logico.drawio` y la lista completa de columnas en `db/schema.sql`.
 
 ![Modelo lógico: tablas con los datos cargados](../img/modelo_logico_datos.png)
 
@@ -120,7 +120,8 @@ Todas las tablas del Hito 2 están ahora llenas. La tabla indica las filas al 8 
 | `declustering_run` | — | 4 | Cada ejecución de un método de réplicas, con sus parámetros en JSON. |
 | `seismic_sequence` | Polygon | 12.735 | Secuencias de todas las ejecuciones: principal, precursores, réplicas, duración y zona. |
 | `event_sequence_role` | — | 157.600 | Rol de cada sismo en cada ejecución: principal, precursor, réplica o independiente. |
-| `shakemap_contour` | MultiPolygon | 0 | Contornos de intensidad ShakeMap (carga pendiente, sección 3.6). |
+| `shakemap_contour` | MultiPolygon | ‹N_FRANJAS› | Franjas de intensidad ShakeMap: una por sismo y nivel MMI entero (sección 3.6). |
+| `event_intensity_exposure` | — | ‹N_EXPO› | Para cada sismo con ShakeMap y nivel MMI desde IV: personas, mayores de 60, viviendas de adobe y comunas con esa intensidad o más. |
 | `hex_cell` | Polygon | 1.998 | Grilla de hexágonos de 25 km de lado a 200 km o menos del territorio. |
 | `hotspot_gi` | — | 3.996 | Gi\* de cada hexágono en cada catálogo (completo y sin réplicas): conteo, z, p y clase. |
 
@@ -216,7 +217,17 @@ En el Hito 2, USGS era una muestra de 189 sismos. El descargador se extendió pa
 
 ## 3.6 Contornos de intensidad ShakeMap
 
-> PENDIENTE (Ignacio): descarga de los contornos ShakeMap (`scripts/download_usgs_shakemaps.py`), carga a `shakemap_contour` (`db/load_shakemaps.sql`), cuántos sismos y contornos se cargaron, verificaciones y tiempos. Alcance acordado: sismos Mw ≥ 7. Al cierre de este borrador la tabla está vacía en la base de la presentación.
+El ShakeMap de USGS estima la intensidad MMI en una grilla regular a partir de las estaciones, los reportes de la gente y modelos de atenuación (Wald et al., 1999; Worden et al., 2020). Ignacio Barría planificó esta parte; se completó al cierre del proyecto.
+
+**Descarga.** `scripts/download_usgs_shakemaps.py` pide a la API de USGS los sismos con ShakeMap en el rectángulo de Chile (1.165) y, de cada uno, el ShakeMap preferido. Su `shape.zip` trae también PGA, PGV y aceleraciones espectrales (el del Maule pesa 21,5 MB), y solo se necesita la capa de intensidad (`mi.shp`). Como el servidor acepta pedidos parciales (HTTP Range), el script lee el índice del zip y baja solo los archivos `mi.*`: en el Maule, 4,5 MB en vez de 21,5 (‹MB_DESCARGA› en total). Guarda la versión de cada ShakeMap y un archivo de control con el tamaño y la fecha, y no repite lo ya descargado.
+
+**Carga.** `scripts/load_shakemaps_postgis.ps1` une todas las capas en una sola con un VRT de GDAL (con el id del sismo como columna), la importa con `ogr2ogr` a un esquema temporal y ejecuta `db/load_shakemaps.sql`, que la pasa al modelo en una transacción registrada en `ingestion_run`. El sismo se busca por su id de USGS en `earthquake_event`.
+
+**Una verificación cambió el diseño.** El plan suponía polígonos anidados (el de MMI 6 conteniendo a los de mayor intensidad). La carga de prueba mostró que no: en 29 casos el polígono de un nivel no quedaba dentro del nivel anterior, las áreas no bajaban al subir la intensidad y casi todos los polígonos tenían hoyos. Los polígonos de `mi.shp` son franjas cada 0,2 de MMI que no se traslapan, con hoyos donde la intensidad sube. Por eso `shakemap_contour` guarda una franja por nivel entero de la escala (`contour_value` = k cubre k ≤ MMI < k + 1), la unión de sus cinco franjas, y la población con MMI ≥ VI se calcula con las franjas de nivel 6 o más.
+
+**Población expuesta.** Para cada sismo y nivel desde IV, `event_intensity_exposure` guarda las personas, los mayores de 60, las viviendas de adobe y las comunas de las manzanas cuyo punto interior cae en una franja de ese nivel o mayor. Las franjas se dividen con `ST_Subdivide` para que el cruce `ST_Covers` use el índice GiST de los puntos de las manzanas.
+
+**Resultado.** ‹N_FRANJAS› franjas de 1.165 sismos, sin geometrías inválidas, y todos encontraron su registro de USGS. La carga completa, con la población expuesta, tarda ‹T_CARGA›. Control: para el Maule 2010, la población con MMI ≥ VI calculada en SQL (12.782.981 personas) difiere en 0,24 % de un cálculo independiente en Python (12.813.134), que no descontaba los hoyos de los polígonos.
 
 ## 3.7 Calidad y limitaciones de los datos
 
@@ -224,6 +235,7 @@ En el Hito 2, USGS era una muestra de 189 sismos. El descargador se extendió pa
 - Hay 14.400 sismos sin Mw homogéneo (24 %), casi todos sismos pequeños de las páginas diarias del CSN, porque las fórmulas no se extrapolan fuera de su rango.
 - El catálogo de USGS es completo solo desde magnitud 4. Los sismos más pequeños vienen casi todos del CSN, así que los análisis se hacen con Mw ≥ 4.
 - La población es la del Censo 2024 también para sismos antiguos: describe a quienes hoy viven cerca de un epicentro, no a quienes vivían ese año, y no es una estimación de daño.
+- Los ShakeMap de los sismos anteriores a las redes instrumentales modernas (antes de ~1970) son reconstrucciones del modelo, no mediciones, y USGS solo publica ShakeMap de sismos con cierta magnitud o que se sintieron: casi no hay bajo Mw 5.
 - Los datos llegan al 11 de noviembre de 2026 (CSN) y al 22 de noviembre de 2026 (USGS).
 
 # 4 Algoritmos
@@ -313,7 +325,7 @@ Los resultados quedan en `hotspot_gi`, uno por hexágono y catálogo. Se analiza
 
 ## 4.7 Consultas
 
-`db/queries.sql` reúne 26 consultas que se ejecutan en 1,7 segundos en total. Las 15 del Hito 2 se mantienen, ahora contando sobre el catálogo sin duplicados (por ejemplo, la comuna de Calama pasó de 586 a 564 sismos en los últimos tres meses, porque el mayor de ellos estaba dos veces). Las nuevas son:
+`db/queries.sql` reúne 29 consultas que se ejecutan en ‹T_CONSULTAS› segundos en total. Las 15 del Hito 2 se mantienen, ahora contando sobre el catálogo sin duplicados (por ejemplo, la comuna de Calama pasó de 586 a 564 sismos en los últimos tres meses, porque el mayor de ellos estaba dos veces). Las nuevas son:
 
 | # | Pregunta | Técnica | Resultado destacado |
 |---|---|---|---|
@@ -321,15 +333,16 @@ Los resultados quedan en `hotspot_gi`, uno por hexágono y catálogo. Se analiza
 | 17 | Calidad del emparejamiento | Diferencias de tiempo y distancia | Media de 1,1 s y 12,8 km; solo 5 pares sobre 10 s. |
 | 18 | Validación cruzada del Mw por fórmula | Pares CSN–USGS | Diferencia media de −0,001 en Mlv calibrada. |
 | 19 | Dónde están los sismos que solo publica USGS | Asignación de comuna | 1.788 sismos, casi todos a 100 km o menos de una comuna. |
+| 20 | Población con MMI ≥ VI en los terremotos Mw ≥ 7, frente a la que vive a 100 km | `event_intensity_exposure` | Maule 2010: 12,8 millones, 9,5 veces la población a 100 km. |
 | 21 | Zonas calientes por catálogo y nivel de confianza | `hotspot_gi` | Sin réplicas: 363 hexágonos calientes al 95 %, 143 con Bonferroni. |
 | 22 | Las zonas calientes más fuertes sin réplicas | `ST_ClosestPoint` + geography | Subducción plana bajo San Juan (z hasta 10,0) y precordillera de Tarapacá y Antofagasta (z hasta 9,3). |
+| 23 | Comunas sacudidas con MMI ≥ VI en al menos la mitad de su población | `ST_Covers` sobre `ST_Subdivide` | ‹Q23_RESUMEN› |
+| 24 | Intensidad máxima según magnitud y profundidad | `event_impact_summary` | A Mw 6,0–6,5: MMI 5,8 en sismos superficiales y 4,8 en los profundos. |
 | 25 | Resumen de cada ejecución de réplicas | `event_sequence_role` | Tabla de la sección 4.5. |
 | 26 | Los grandes terremotos según cada método | `seismic_sequence` | Maule: 942 réplicas con Gardner-Knopoff y 1.975 con ST-DBSCAN. |
 | 27 | Ley de Båth | Mayor réplica de cada secuencia | 1,19 de media en 122 secuencias. |
 | 28 | Forma de las secuencias de los grandes terremotos | `v_sequence_ellipse`, `v_sequence_omori` | Tabla de la sección 5.2. |
 | 29 | Ley de Omori en todas las secuencias | `regr_slope` sobre intervalos logarítmicos | Mediana de p = 0,72. |
-
-> PENDIENTE (Ignacio): consultas 20, 23 y 24 de intensidad y población expuesta, si se completan.
 
 La consulta 22 ilustra una decisión de rendimiento. La primera versión medía la distancia sobre geography entre cada hexágono y los polígonos de las comunas (2,3 millones de vértices) y tardaba 208 s. La versión final busca primero, en el plano, el punto del polígono más cercano al centro del hexágono (`ST_ClosestPoint`) y mide sobre el elipsoide solo la distancia entre esos dos puntos: tarda 0,1 s.
 
@@ -419,12 +432,60 @@ Las secuencias que entrega el algoritmo son físicamente coherentes: están alin
 3. **La sismicidad de fondo tiene dos núcleos,** ambos significativos incluso con Bonferroni (consulta 22): la subducción plana bajo San Juan y Coquimbo (31–32° S, z hasta 10,0) y la precordillera de Tarapacá y Antofagasta, bajo Calama, Pica y San Pedro de Atacama (z hasta 9,3), con sismicidad de profundidad intermedia. Las réplicas dicen dónde fue el último gran terremoto; la sismicidad de fondo dice dónde la placa está activa todo el tiempo.
 4. **No hay zonas frías.** Con conteos muy asimétricos, el z de un hexágono vacío no llega a −1,645: con esta escala, la ausencia de sismos no se distingue del azar.
 5. **El patrón no es un artefacto de las comparaciones múltiples.** Al 95 % sin corrección se esperarían unos 50 falsos positivos entre 1.998 hexágonos; con Bonferroni, que es muy estricta, igual quedan 143 zonas calientes sin réplicas.
+6. **No toda "réplica" viene de un gran terremoto.** El hexágono con más sismos del catálogo completo (1832, a 24,2° S y 67,3° O, bajo Salta, en Argentina) tiene 913 sismos, de los cuales 720 son réplicas y 114 precursores. No pertenecen a una sola secuencia: se reparten en 101 secuencias entre 1964 y 2026, a 195 km de profundidad media. Es un nido de sismos de profundidad intermedia que se repite en el mismo lugar, y Gardner-Knopoff, con ventanas fijas, lo trata como réplicas. Es el mismo sesgo que mostró el test de Knox (sección 5.1): el método quita algo más que réplicas.
+7. **La mitad de las zonas calientes está fuera de Chile continental.** De los 363 hexágonos calientes sin réplicas, 174 tienen su centro en una región de Chile, 82 en el mar y 107 en Argentina o Bolivia (al este del punto más cercano de Chile). La sismicidad de la placa no sigue el límite: los núcleos de profundidad intermedia están bajo la cordillera y más al este (Pardo et al., 2002; Anderson et al., 2007).
 
-> PENDIENTE (Ignacio): revisar esta sección, que se redactó a partir de `docs/analisis/GI.md`, y agregar los mapas QGIS finales de zonas calientes si corresponde.
+La figura 8, de Ignacio Barría, muestra los sismos por profundidad y los hexágonos de mayor Gi\* con y sin réplicas: con réplicas dominan los nidos profundos del borde con Argentina; sin ellas, la subducción plana bajo San Juan y la precordillera de Calama y Pica.
+
+![Sismos Mw ≥ 4 desde 1960 por profundidad y hexágonos con mayor Gi\*, con y sin réplicas (Ignacio Barría)](../img/gi/04_gi_ignacio.png)
 
 ## 5.4 Población expuesta a intensidad MMI ≥ VI
 
-> PENDIENTE (Ignacio): método (cruce de `shakemap_contour` con los puntos de las manzanas, `ST_Covers`), resultados por terremoto y por comuna para los sismos Mw ≥ 7, mapa QGIS y lectura. Sin los contornos cargados, el sistema ya informa para cada sismo Mw ≥ 5 la población a 25, 50 y 100 km del epicentro (Hito 2): por ejemplo, 2.382, 79.135 y 1,35 millones de personas para el Maule 2010.
+La pregunta es cuántas personas viven donde la sacudida fue fuerte: MMI VI, cuando la sienten todos, caen objetos y puede haber daño leve. Se cruzan las franjas ShakeMap de nivel 6 o más con los puntos interiores de las manzanas del Censo 2024 (sección 3.6) y se compara con la población a 100 km del epicentro que el sistema ya calculaba en el Hito 2 (consulta 20).
+
+| Terremoto | Mw | Prof. (km) | MMI ≥ VI | MMI ≥ VII | Comunas con MMI ≥ VI | A 100 km del epicentro |
+|---|---|---|---|---|---|---|
+| Maule, 27-02-2010 | 8,8 | 23 | 12.782.981 | 9.780.020 | 231 | 1.348.093 |
+| Valparaíso, 03-03-1985 | 8,0 | 33 | 10.193.215 | 1.268.834 | 145 | 1.861.389 |
+| La Ligua, 09-07-1971 | 7,8 | 61 | 8.822.191 | 1.610.130 | 93 | 3.343.069 |
+| Valparaíso, 17-08-1906 | 8,2 | 35 | 7.902.144 | 94.041 | 86 | 1.607.455 |
+| La Ligua, 28-03-1965 | 7,4 | 68 | 6.998.653 | 381.454 | 82 | 1.880.099 |
+| Valdivia, 22-05-1960 | 9,5 | 25 | 3.441.039 | 2.485.472 | 132 | 655.660 |
+| Illapel, 16-09-2015 | 8,3 | 22 | 1.005.641 | 209.884 | 35 | 128.929 |
+
+![Terremotos Mw ≥ 7 con más población expuesta a MMI ≥ VI, frente a la población a 100 km del epicentro](../img/intensidad/01_expuestos.png)
+
+![Maule 2010: franjas de intensidad del ShakeMap y población con cada nivel o más](../img/intensidad/02_maule.png)
+
+**Lectura.**
+
+1. **La distancia al epicentro no mide la sacudida.** El Maule 2010 expuso a MMI ≥ VI a 12,8 millones de personas (79 % de la población en manzanas), 9,5 veces las que viven a 100 km del epicentro. La ruptura tuvo unos 500 km (sección 5.2) y la sacudida llegó fuerte a Santiago y Valparaíso, a más de 300 km (figura 10): las comunas más expuestas son Puente Alto, Maipú y Santiago.
+2. **La exposición depende de dónde está la población, no solo de la magnitud.** El terremoto más grande registrado, Valdivia 1960 (Mw 9,5), expone hoy a 3,4 millones, menos que Valparaíso 1985 (Mw 8,0, 10,2 millones), porque la zona central concentra la población. Por la misma razón, cinco de los seis primeros de la tabla son terremotos de la zona central.
+3. **Lo contrario también pasa.** En algunos sismos Mw 7 a 7,5 cercanos a Santiago, como el de 1931 frente a Navidad, viven más personas a 100 km (6,1 millones) que con MMI ≥ VI (4,3 millones): no todos los que viven cerca sintieron una sacudida fuerte.
+4. **Las comunas que más se repiten** con MMI ≥ VI en al menos la mitad de su población (consulta 23) son ‹Q23_LECTURA›
+
+Como la población es la del Censo 2024, la tabla describe a quiénes viven hoy donde ese terremoto sacudió fuerte, no a la población de cada año; y los ShakeMap anteriores a ~1970 son reconstrucciones (sección 3.7). Es una medida de exposición, no de daño.
+
+## 5.5 Intensidad según magnitud y profundidad
+
+Esta sección resume el análisis de Ignacio Barría sobre la intensidad máxima de los 1.165 sismos con ShakeMap (`event_impact_summary`, consulta 24). La magnitud mide la energía liberada y es una sola por sismo; la intensidad MMI mide la sacudida en cada lugar y baja al alejarse del epicentro.
+
+| Mw | Superficiales (< 30 km) | Interfaz (30–70 km) | Profundos (≥ 70 km) |
+|---|---|---|---|
+| 5,5–6,0 | 5,1 (200) | 4,8 (269) | 4,1 (116) |
+| 6,0–6,5 | 5,8 (94) | 5,9 (124) | 4,8 (61) |
+| 6,5–7,0 | 6,3 (57) | 6,7 (33) | 5,6 (15) |
+| 7,0–7,5 | 6,7 (11) | 6,9 (24) | 5,9 (4) |
+
+*MMI máxima media del ShakeMap y, entre paréntesis, cantidad de sismos.*
+
+![Intensidad máxima de los sismos con ShakeMap: mapa, magnitud contra MMI según profundidad e intensidad modelada contra reportada (Ignacio Barría)](../img/intensidad/03_mmi_magnitud.png)
+
+**Lectura.**
+
+1. **La intensidad sube con la magnitud y la profundidad la atenúa.** A igual magnitud, los sismos de profundidad intermedia (≥ 70 km) se sienten alrededor de un grado menos en superficie que los superficiales y los de interfaz. Por eso los epicentros con mayor intensidad están en la costa (figura 11, izquierda).
+2. **La intensidad reportada por la gente se dispersa mucho.** De los 438 sismos que tienen ShakeMap y encuestas "¿Lo sentiste?" (DYFI), las dos intensidades no siguen bien la diagonal: las encuestas dependen de quiénes y cuántos responden. Sirven de contraste, no de verdad.
+3. **No es una lista de todos los sismos importantes,** sino de los que tienen ShakeMap: USGS los genera para sismos con cierta magnitud o que se sintieron, así que casi no hay bajo Mw 5. Los 1.165 cubren de 1906 a 2026, con el máximo de Valdivia 1960 (Mw 9,5) y del Maule 2010 (Mw 8,8).
 
 # 6 Interfaz
 
@@ -452,33 +513,31 @@ Para la presentación el servidor se levanta con `app/run.ps1`, que crea el ento
 
 ## 6.3 Modos
 
-**Explorar** (figuras 8 y 9). Mapa de los 61.133 sismos sin duplicados, coloreados y dimensionados por Mw. Filtros de años, magnitud, profundidad, región y fuente; cada cambio pide teselas nuevas a PostGIS y actualiza el conteo y el histograma por año. Al hacer clic en un sismo se abre su ficha: comuna (o distancia a la costa), zona urbana más cercana, población a 25, 50 y 100 km, magnitud publicada y homogénea, intensidad de USGS y su papel en la secuencia. El interruptor "Ocultar réplicas" deja solo los sismos principales e independientes de la ejecución de referencia, y "Zonas calientes (Gi\*)" superpone los hexágonos significativos del catálogo correspondiente, con su resumen y la opción de mostrar solo los que pasan Bonferroni.
+**Explorar** (figuras 12 y 13). Mapa de los 61.133 sismos sin duplicados, coloreados y dimensionados por Mw. Filtros de años, magnitud, profundidad, región y fuente; cada cambio pide teselas nuevas a PostGIS y actualiza el conteo y el histograma por año. Al hacer clic en un sismo se abre su ficha: comuna (o distancia a la costa), zona urbana más cercana, población a 25, 50 y 100 km, magnitud publicada y homogénea, intensidad de USGS y su papel en la secuencia. El interruptor "Ocultar réplicas" deja solo los sismos principales e independientes de la ejecución de referencia, y "Zonas calientes (Gi\*)" superpone los hexágonos significativos del catálogo correspondiente, con su resumen y la opción de mostrar solo los que pasan Bonferroni.
 
 ![Modo Explorar: catálogo completo y ficha del Maule 2010](../img/interfaz/01_explorar.jpg)
 
 ![Modo Explorar sin réplicas y con las zonas calientes Gi\*](../img/interfaz/02_explorar_gi.jpg)
 
-**Replay** (figura 10). Animación de los 60.921 sismos desde 1906 a 1×, 10× o 100× (un año cada 60, 6 o 0,6 segundos). Los sismos recientes brillan y se apagan con los años; los Mw ≥ 7 emiten una onda. Una tarjeta presenta el gran terremoto en curso con su comuna o su distancia a la costa, calculada en la base. La API entrega todos los sismos en columnas compactas (unos 2 MB, en 0,35 s). Para que la animación sea fluida, el mapa usa dos capas: los sismos de más de un año, que se actualizan a lo más cada medio segundo, y los del último año, en una capa pequeña que se rehace en cada cuadro.
+**Replay** (figura 14). Animación de los 60.921 sismos desde 1906 a 1×, 10× o 100× (un año cada 60, 6 o 0,6 segundos). Los sismos recientes brillan y se apagan con los años; los Mw ≥ 7 emiten una onda. Una tarjeta presenta el gran terremoto en curso con su comuna o su distancia a la costa, calculada en la base. La API entrega todos los sismos en columnas compactas (unos 2 MB, en 0,35 s). Para que la animación sea fluida, el mapa usa dos capas: los sismos de más de un año, que se actualizan a lo más cada medio segundo, y los del último año, en una capa pequeña que se rehace en cada cuadro.
 
 ![Modo Replay detenido en junio de 1960, tras el terremoto de Valdivia](../img/interfaz/03_replay.jpg)
 
-**Placa 3D** (figuras 11 y 12). Los sismos desde 1960 coloreados por profundidad muestran cómo la placa de Nazca se hunde hacia el este. El panel inferior es un corte oeste–este en tres franjas (norte, centro y sur), con la distancia a la costa medida sobre el elipsoide y la costa y la frontera obtenidas al cruzar una línea con las regiones de la DPA. En la franja norte (20–24° S), el 10 % más profundo de los sismos está bajo los 105 km cerca de la costa y bajo los 240 km a 200–300 km tierra adentro.
+**Placa 3D** (figuras 15 y 16). Los sismos desde 1960 coloreados por profundidad muestran cómo la placa de Nazca se hunde hacia el este. El panel inferior es un corte oeste–este en tres franjas (norte, centro y sur), con la distancia a la costa medida sobre el elipsoide y la costa y la frontera obtenidas al cruzar una línea con las regiones de la DPA. En la franja norte (20–24° S), el 10 % más profundo de los sismos está bajo los 105 km cerca de la costa y bajo los 240 km a 200–300 km tierra adentro.
 
 ![Modo Placa 3D: sismos por profundidad y corte oeste–este entre 20° y 24° S](../img/interfaz/04_placa.jpg)
 
-La vista "bajo tierra" (figura 12) dibuja los 56.672 sismos a su profundidad bajo el mapa, con la cámara inclinada a 78°, y se puede girar. MapLibre no dibuja puntos bajo la superficie, así que se escribió una capa WebGL propia dentro del mismo mapa (una capa `custom` de MapLibre), en vez de agregar otra librería: cada sismo se convierte a coordenadas del mapa con su profundidad como altura negativa, exagerada tres veces para que la placa se distinga a la escala de todo Chile. Los sismos se ven a través del mapa, los de la franja del corte se resaltan y una cortina vertical con líneas cada 100 km marca su latitud. La API entrega los sismos en columnas (1,4 MB) y la vista gira a más de 60 cuadros por segundo.
+La vista "bajo tierra" (figura 16) dibuja los 56.672 sismos a su profundidad, exagerada tres veces para que la placa se distinga a la escala de todo Chile, y se puede recorrer con una cámara libre: arrastrar gira alrededor de la zona (también por debajo de la superficie), el clic derecho desplaza y la rueda acerca. Botones fijos llevan a las vistas de inicio, desde arriba, desde el sur y desde abajo. MapLibre no permite mirar el mapa desde abajo, así que la vista es un visor WebGL propio, sin otra librería: cada sismo se convierte a coordenadas locales con su profundidad como altura negativa, y la superficie se dibuja con los límites de las regiones (simplificados en la base con `ST_Simplify` y `ST_ClipByBox2D`, 124 KB), la costa de los países vecinos, ciudades de referencia y una grilla con líneas cada 100 km de profundidad. Los sismos de la franja del corte se resaltan y una cortina vertical marca su latitud. La API entrega los sismos en columnas (1,4 MB). Desde abajo se ve que la placa entra por la costa y baja hacia el este hasta unos 300 km bajo Argentina y Bolivia.
 
-![Vista bajo tierra del modo Placa 3D: la placa entra por la costa y baja hacia el este; la cortina marca la franja norte](../img/interfaz/04b_placa3d.jpg)
+![Vista bajo tierra del modo Placa 3D, desde abajo: la placa entra por la costa y baja hacia el este](../img/interfaz/04b_placa3d.jpg)
 
-**Anatomía** (figura 13). Para cualquier sismo que pertenezca a una secuencia: sus réplicas, que se pueden reproducir en el tiempo en escala logarítmica, la ventana de Gardner-Knopoff, la elipse de las réplicas, la comparación con ST-DBSCAN y la curva de Omori con su ajuste. Explica también casos particulares, como la réplica Mw 7,4 frente a Lebu, que quedó como secuencia aparte porque está a 282 km del epicentro del Maule.
+**Anatomía** (figura 17). Para cualquier sismo que pertenezca a una secuencia: sus réplicas, que se pueden reproducir en el tiempo en escala logarítmica, la ventana de Gardner-Knopoff, la elipse de las réplicas, la comparación con ST-DBSCAN y la curva de Omori con su ajuste. Explica también casos particulares, como la réplica Mw 7,4 frente a Lebu, que quedó como secuencia aparte porque está a 282 km del epicentro del Maule. El panel derecho muestra la intensidad: las franjas MMI del ShakeMap bajo las réplicas y la población expuesta a MMI ≥ VI, con cuántas veces supera a la que vive a 100 km y las comunas más expuestas (`GET /api/intensity/{id}`, que usa el registro de USGS si el sismo es del CSN).
 
 ![Modo Anatomía: secuencia del Maule 2010](../img/interfaz/05_anatomia.jpg)
 
-**Mi comuna** (figura 14). Un buscador de las 345 comunas lleva a la ficha de cada una, que sale de las consultas 3, 14 y 15 parametrizadas. Muestra el contorno de la comuna, su ciudad, sus sismos coloreados por profundidad, los Mw ≥ 5, el mayor sismo, cuántos epicentros cayeron bajo la ciudad, la actividad de los últimos tres meses, las décadas y la clase Gi\* de sus hexágonos. En Calama: 215 sismos Mw ≥ 5 con epicentro en la comuna, a 112 km de profundidad media, y solo uno bajo la ciudad.
+**Mi comuna** (figura 18). Un buscador de las 345 comunas lleva a la ficha de cada una, que sale de las consultas 3, 14 y 15 parametrizadas. Muestra el contorno de la comuna, su ciudad, sus sismos coloreados por profundidad, los Mw ≥ 5, el mayor sismo, cuántos epicentros cayeron bajo la ciudad, la actividad de los últimos tres meses, las décadas y la clase Gi\* de sus hexágonos. En Calama: 215 sismos Mw ≥ 5 con epicentro en la comuna, a 112 km de profundidad media, y solo uno bajo la ciudad.
 
 ![Modo Mi comuna: Calama](../img/interfaz/06_micomuna.jpg)
-
-> PENDIENTE (Ignacio): contornos MMI y población expuesta en el modo Anatomía (`app/web/js/intensity.js`), si se completan antes de la presentación.
 
 ## 6.4 Rendimiento
 
@@ -492,6 +551,7 @@ Tiempos medidos con el servidor recién iniciado, sin caché:
 | Tesela de sismos de una región (zoom 6) | 0,13 s | 0,4 MB |
 | Zonas calientes Gi\* | 0,02 s | 0,2 MB |
 | Secuencia del Maule (Anatomía) | 0,34 s | 0,2 MB |
+| Intensidad del Maule: franjas y población (Anatomía) | 0,68 s | 0,35 MB |
 | Ficha de Calama (Mi comuna) | 0,19 s | 0,6 MB |
 | Todos los sismos desde 1906 (Replay) | 0,35 s | 2,1 MB |
 | Corte de la placa, franja norte | 0,22 s | 0,4 MB |
@@ -507,7 +567,7 @@ El proyecto QGIS del Hito 2 (`qgis/sismos_chile_v2.qgs`) sigue siendo la herrami
 
 # 7 Conclusiones
 
-El sistema cumple los objetivos del proyecto. La base contiene 90.352 registros de sismos del CSN y de USGS, que corresponden a 61.133 sismos distintos, junto con la división político-administrativa completa y las 216.341 manzanas del Censo 2024, bajo un modelo lógico de 23 tablas y 6 vistas con sus restricciones e índices. Las 26 consultas responden en 1,7 segundos en total, y una aplicación web local permite explorar todo en vivo.
+El sistema cumple los objetivos del proyecto. La base contiene 90.352 registros de sismos del CSN y de USGS, que corresponden a 61.133 sismos distintos, junto con la división político-administrativa completa y las 216.341 manzanas del Censo 2024, y las franjas de intensidad de 1.165 ShakeMap de USGS, bajo un modelo lógico de 24 tablas y 6 vistas con sus restricciones e índices. Las 29 consultas responden en ‹T_CONSULTAS› segundos en total, y una aplicación web local permite explorar todo en vivo.
 
 La primera lección es que **los datos de varias fuentes hay que reconciliarlos antes de analizarlos.** Sin el emparejamiento, casi la mitad de los sismos (29.219 de 61.133) se contaba dos veces; sin la magnitud homogénea, un cambio de producto del CSN parecía una caída del 28 % en la actividad. Guardar las fórmulas y los pares como datos, y no borrar ningún registro, permitió corregir sin perder trazabilidad.
 
@@ -517,11 +577,13 @@ La tercera es que **la geografía real obliga a adaptar las operaciones espacial
 
 Con la sismicidad de fondo a la vista, el resultado más claro del análisis es que la placa está activa todo el tiempo en dos lugares que no coinciden con los grandes terremotos recientes: la precordillera del norte y la subducción plana bajo San Juan y Coquimbo.
 
-**Limitaciones y trabajo futuro.** La población expuesta a cada nivel de intensidad depende de cargar los contornos ShakeMap. Además, el sistema podría actualizarse de forma automática con una tarea programada, registrar también las cargas fallidas, y comparar Gardner-Knopoff con otros métodos de réplicas, como el de Reasenberg.
+La intensidad completa la otra mitad de la pregunta: **muchos sismos no es lo mismo que mucha población en riesgo, y la distancia al epicentro no mide la sacudida.** El Maule 2010 sacudió con MMI VI o más a 12,8 millones de personas, 9,5 veces las que viven a 100 km de su epicentro, y el mayor terremoto registrado, Valdivia 1960, expone hoy a menos personas que Valparaíso 1985, porque la población está en la zona central. Cruzar los polígonos de intensidad con las manzanas del censo, y no círculos alrededor del epicentro, es lo que permite medirlo.
 
-> PENDIENTE (Ignacio): agregar a las conclusiones el resultado de la población expuesta.
+**Limitaciones y trabajo futuro.** La exposición usa la población de 2024 también para los terremotos antiguos, y sus ShakeMap son reconstrucciones. El sistema podría actualizarse de forma automática con una tarea programada, registrar también las cargas fallidas, estimar daño a partir de la intensidad y del tipo de vivienda (adobe), y comparar Gardner-Knopoff con otros métodos de réplicas, como el de Reasenberg.
 
 # 8 Referencias
+
+Anderson, M., Alvarado, P., Zandt, G. y Beck, S. (2007). Geometry and brittle deformation of the subducting Nazca Plate, Central Chile and Argentina. *Geophysical Journal International*, 171(1), 419–434.
 
 Båth, M. (1965). Lateral inhomogeneities of the upper mantle. *Tectonophysics*, 2(6), 483–514.
 
@@ -543,6 +605,8 @@ MapLibre. MapLibre GL JS 4.7. https://maplibre.org/.
 
 PostGIS Project. PostGIS 3.6 Manual. https://postgis.net/docs/.
 
+Pardo, M., Comte, D. y Monfret, T. (2002). Seismotectonic and stress distribution in the central Chile subduction zone. *Journal of South American Earth Sciences*, 15(1), 11–22.
+
 SUBDERE, IGM, DIFROL e INE (2023). División Político Administrativa 2023. Infraestructura de Datos Geoespaciales de Chile. Autorizada su circulación por Resolución Nº 87 del 2023 de la Dirección Nacional de Fronteras y Límites del Estado.
 
 United States Geological Survey. Earthquake Catalog API (ComCat) y ShakeMap. https://earthquake.usgs.gov/fdsnws/event/1/.
@@ -550,5 +614,7 @@ United States Geological Survey. Earthquake Catalog API (ComCat) y ShakeMap. htt
 Utsu, T., Ogata, Y. y Matsu'ura, R. S. (1995). The centenary of the Omori formula for a decay law of aftershock activity. *Journal of Physics of the Earth*, 43(1), 1–33.
 
 van Stiphout, T., Zhuang, J. y Marsan, D. (2012). Seismicity declustering. *Community Online Resource for Statistical Seismicity Analysis*. doi:10.5078/corssa-52382934.
+
+Wald, D. J., Quitoriano, V., Heaton, T. H., Kanamori, H., Scrivner, C. W. y Worden, C. B. (1999). TriNet "ShakeMaps": rapid generation of peak ground motion and intensity maps for earthquakes in southern California. *Earthquake Spectra*, 15(3), 537–555.
 
 Worden, C. B. et al. (2020). ShakeMap Manual. U.S. Geological Survey.
