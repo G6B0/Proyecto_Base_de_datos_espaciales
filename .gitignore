@@ -49,3 +49,7 @@ scripts/*
 # Entorno de Python de la interfaz.
 app/.venv/
 !scripts/plot_gi.py
+
+!scripts/download_usgs_shakemaps.py
+!scripts/load_shakemaps_postgis.ps1
+!scripts/plot_intensity.py
