@@ -423,7 +423,7 @@
       </div>
     </div>
 
-    <!-- ================= MODO PLACA 3D (versión reducida: mapa por profundidad + corte) ================= -->
+    <!-- ================= MODO PLACA 3D (mapa por profundidad, vista 3D bajo tierra y corte) ================= -->
     <div class="mode-placa3d hidden absolute left-6 top-[104px] w-[620px] pointer-events-none" style="z-index: 20;">
       <div class="text-[13px] uppercase tracking-[.08em] text-fg-2 mb-1" style="text-shadow: 0 0 12px rgba(0,0,0,.95);">Placa 3D · profundidad de los sismos</div>
       <div class="font-instrument leading-none tracking-tight" id="p-title">La placa de Nazca</div>
@@ -446,7 +446,8 @@
         <div class="flex justify-between font-mono text-[10px] text-fg-3 mt-1"><span>0</span><span>70</span><span>150</span><span>300+</span></div>
       </div>
       <div class="border-t border-line mt-5 pt-4 text-sm">
-        <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-fg-2">Inclinar el mapa</span><button class="toggle" id="p-pitch" aria-pressed="false" title="Inclinar el mapa"></button></label>
+        <label class="flex items-center justify-between gap-3 cursor-pointer"><span class="text-fg-2">Ver bajo tierra (3D)</span><button class="toggle" id="p-3d" aria-pressed="false" title="Ver los sismos bajo tierra"></button></label>
+        <div class="hidden font-mono text-[11px] text-fg-3 mt-2 leading-relaxed" id="p-3d-hint">Profundidad exagerada ×3. Clic derecho y arrastrar para girar; la cortina marca el corte.</div>
       </div>
     </aside>
 
@@ -462,7 +463,7 @@
           <button data-band="sur">Sur · 36–39° S</button>
         </div>
       </div>
-      <div class="relative">
+      <div class="relative" id="p-chart-wrap">
         <canvas id="p-chart" class="w-full h-[300px] block" role="img" aria-label="Corte de profundidad de los sismos"></canvas>
         <div id="p-tip" class="chart-tip hidden"></div>
       </div>

@@ -117,6 +117,15 @@ ui-icon { display: inline-flex; align-items: center; justify-content: center; li
 #r-year { font-size: 200px; }
 #p-title { font-size: 96px; }
 
+/* Placa 3D: etiquetas de profundidad de la cortina (js/plate3d.js las ubica en cada cuadro). */
+.plate3d-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.plate3d-label {
+  position: absolute; left: 0; top: 0; white-space: nowrap; padding-right: 8px;
+  margin-top: -7px; translate: -100% 0;
+  font: 10px "JetBrains Mono", monospace; color: rgba(255, 255, 255, 0.6);
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.95);
+}
+
 /* Pantallas bajas (notebook con 900 px o menos de alto útil): los paneles de
    Explorar se compactan para no quedar debajo de la línea de tiempo. Los id
    ganan a las clases de Tailwind sin !important. */
